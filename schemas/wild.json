@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/medaka/wild.json",
+  "type": "object",
+  "properties": {
+    "カテゴリー": {
+      "const": "野生由来系統"
+    },
+    "採集地": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "採集年月日": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "採集者": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "カテゴリー",
+    "採集地",
+    "採集年月日",
+    "採集者"
+  ],
+  "allOf": [
+    {
+      "$ref": "common.json"
+    }
+  ],
+  "unevaluatedProperties": false
+}

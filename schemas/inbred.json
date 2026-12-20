@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/medaka/inbred.json",
+  "type": "object",
+  "properties": {
+    "カテゴリー": {
+      "const": "近交系"
+    },
+    "由来集団": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "世代情報": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "系統成立履歴": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "カテゴリー",
+    "由来集団",
+    "世代情報",
+    "系統成立履歴"
+  ],
+  "allOf": [
+    {
+      "$ref": "common.json"
+    }
+  ],
+  "unevaluatedProperties": false
+}

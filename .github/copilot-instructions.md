@@ -1,0 +1,1 @@
+Use synthetic examples only. Never commit drafts or secrets. Keep the demo offline and preserve Japanese identifiers. Update schema tests, run npm test and include the regenerated app.js. Do not add external LLM calls, telemetry or publishing without explicit approval.

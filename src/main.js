@@ -1,0 +1,345 @@
+import { groups, validators, valid } from "./schema.js";
+import samples from "../data/sample_strains.json";
+
+const $ = (id) => document.getElementById(id);
+for (let i = 0; i < 13; i++)
+  $("waves").innerHTML +=
+    '<path d="M-40 ' +
+    (75 + i * 7) +
+    " Q70 " +
+    (175 + i * 6) +
+    " 245 " +
+    (75 + i * 8) +
+    " T530 " +
+    (36 + i * 8) +
+    '"/>';
+for (let i = 0; i < 12; i++)
+  $("rays").innerHTML +=
+    '<path d="M345 ' +
+    (77 + i * 1.2) +
+    "L" +
+    (396 - 4 * Math.sin(i / 3.5)) +
+    " " +
+    (55 + i * 4.7) +
+    "M" +
+    (253 + i * 3.7) +
+    " 69L" +
+    (270 + i * 2.4) +
+    " " +
+    (48 + Math.abs(i - 5) * 1.8) +
+    "M" +
+    (218 + i * 6) +
+    " 98L" +
+    (230 + i * 3.8) +
+    " " +
+    (118 + 8 * Math.sin(i / 3)) +
+    '"/>';
+for (let i = 0; i < 105; i++)
+  $("spots").innerHTML +=
+    '<circle opacity=".55" cx="' +
+    (135 + ((i * 37) % 190)) +
+    '" cy="' +
+    (57 + ((i * 37) % 190) * 0.11 + ((i * 13) % 9)) +
+    '" r="' +
+    (0.45 + (i % 4) * 0.25) +
+    '"/>';
+const examples = [
+  [
+    "ABC1-mutant",
+    "HD-rRを遺伝的背景とする変異体系統です。ABC1遺伝子に変異を持ち、ホモ接合体では体色が薄くなります。",
+  ],
+  [
+    "Sample-W01",
+    "採集地：岡崎市（架空の地点）\n採集年月日：2025-05-06\n採集者：試験 太郎",
+  ],
+  ["Sample-I01", "由来集団：Sample-W01\n世代情報：F24"],
+  ["Sample-T01", "導入遺伝子：ExampleFP\n発現組織：網膜\n発現時期：成魚"],
+  ["Sample-01", "特徴：体色に個体差がある。"],
+];
+
+const pages = ["first", "second", "third"];
+let step = 0,
+  last = "",
+  draft = {};
+function show(n) {
+  step = n;
+  pages.forEach((id, i) => {
+    $(id).hidden = i !== n;
+    $(id)
+      .querySelectorAll("input,textarea,select")
+      .forEach((x) => (x.disabled = i !== n));
+    let a = document.querySelectorAll("nav span")[i];
+    a.classList.toggle("current", i <= n);
+    a.querySelector("b").textContent = i < n ? "✓" : i + 1;
+  });
+  $("back").textContent = n ? "← 戻る" : "入力をクリア";
+  $("next").textContent = [
+    "登録項目を確認する　→",
+    "申請内容を確認する　→",
+    "JSONを保存 ↓",
+  ][n];
+  window.scrollTo(0, 0);
+}
+function update() {
+  $("count").textContent = $("desc").value.length + " / 3000";
+  $("desc").setCustomValidity("");
+}
+$("desc").oninput = update;
+$("files").onchange = () => {
+  $("names").textContent =
+    Array.from($("files").files, (x) => x.name).join("、") ||
+    "論文・系統写真を選択（PDF / JPG / PNG）";
+};
+function confirmIt(q, fn) {
+  $("question").textContent = q;
+  $("yes").onclick = () => {
+    $("ask").close();
+    fn();
+  };
+  $("ask").showModal();
+}
+function clearAll() {
+  $("app").reset();
+  $("fields").replaceChildren();
+  last = "";
+  update();
+  $("files").onchange();
+  show(0);
+}
+$("sample").onclick = () => {
+  let i = Math.max(0, $("kind").selectedIndex - 1);
+  function fill() {
+    clearAll();
+    $("kind").selectedIndex = i + 1;
+    $("strain").value = examples[i][0];
+    $("desc").value = "学名：Oryzias latipes\n" + examples[i][1];
+    update();
+  }
+  if (
+    last ||
+    $("strain").value ||
+    $("desc").value ||
+    $("doi").value ||
+    $("files").files.length
+  )
+    confirmIt("現在の入力内容をすべて架空の入力例に置き換えますか？", fill);
+  else fill();
+};
+$("back").onclick = () =>
+  step
+    ? show(step - 1)
+    : confirmIt("すべての入力内容を消去しますか？", clearAll);
+function extract() {
+  const t = $("desc").value,
+    k = $("kind").selectedIndex - 1,
+    key = JSON.stringify([k, t]);
+  if (key === last) return;
+  last = key;
+  $("fields").replaceChildren();
+  $("original").textContent = t;
+  let found = 0;
+  const rules = {
+    学名: /Oryzias\s+[a-z]+/i,
+    遺伝的背景: /([A-Za-z0-9-]+)を遺伝的背景|\bHD-rR\b/i,
+    遺伝子名: /([a-z0-9_-]+)遺伝子/i,
+    表現型: /[^。\n]*体色[^。\n]*/,
+    遺伝様式: /常染色体劣性|常染色体優性/,
+  };
+  for (const name of ["学名", ...groups[k]]) {
+    let match =
+      t.match(
+        new RegExp("(?:^|[。\\n])\\s*" + name + "[：:]\\s*([^。\\n]+)"),
+      ) ||
+      (rules[name] && t.match(rules[name]));
+    let value = match ? (match[1] || match[0]).trim() : "";
+    let label = document.createElement("label"),
+      x = document.createElement("input");
+    label.textContent = name;
+    let tag = document.createElement("small");
+    tag.textContent = value ? "　抽出候補・要確認" : "　未抽出";
+    tag.style.color = value ? "#007872" : "#896438";
+    if (value) found++;
+    if (name === "学名") {
+      x.required = true;
+      x.pattern = ".*\\S.*";
+      let e = document.createElement("em");
+      e.textContent = "必須";
+      label.append(e);
+    }
+    x.dataset.key = name;
+    x.value = value;
+    x.placeholder =
+      name === "学名" ? "例：Oryzias latipes" : "不明な場合は空欄";
+    x.oninput = () => (tag.textContent = x.value ? "　編集済み" : "　未入力");
+    label.append(tag, x);
+    $("fields").append(label);
+  }
+  $("hint").textContent =
+    "「" +
+    $("kind").value +
+    "」の項目から" +
+    found +
+    "件の候補を抽出しました。簡易ルールによる候補を原文と照合し、不足分を入力してください。";
+}
+function preview() {
+  draft = {
+    状態: "未申請・試作版",
+    系統名: $("strain").value.trim(),
+    カテゴリー: $("kind").value,
+    説明: $("desc").value,
+  };
+  document
+    .querySelectorAll("#fields input")
+    .forEach((x) => (draft[x.dataset.key] = x.value.trim() || null));
+  for (let [name, id] of Object.entries({
+    寄託者: "person",
+    所属: "org",
+    メール: "mail",
+    公開希望: "release",
+    DOI: "doi",
+  }))
+    draft[name] = $(id).value.trim() || null;
+  draft["添付ファイル名"] = Array.from($("files").files, (x) => x.name);
+  $("review").replaceChildren();
+  for (let [key, v] of Object.entries(draft)) {
+    let a = document.createElement("dt"),
+      b = document.createElement("dd");
+    a.textContent = key;
+    b.textContent = (Array.isArray(v) ? v.join("、") : v) || "未入力";
+    $("review").append(a, b);
+  }
+}
+$("app").onsubmit = (e) => {
+  e.preventDefault();
+  if (!step) {
+    if (!$("desc").value.trim()) {
+      $("desc").setCustomValidity("系統の説明を入力してください");
+      $("desc").reportValidity();
+      return;
+    }
+    let go = () => {
+      extract();
+      show(1);
+    };
+    if (
+      last &&
+      last !== JSON.stringify([$("kind").selectedIndex - 1, $("desc").value])
+    )
+      confirmIt(
+        "カテゴリーまたは説明が変更されました。学名とカテゴリー別項目の編集内容を破棄して再抽出しますか？",
+        go,
+      );
+    else go();
+  } else if (step === 1) {
+    preview();
+    if (!valid(draft)) {
+      alert("入力形式を確認してください");
+      return;
+    }
+    show(2);
+  } else {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(draft, null, 2)], { type: "application/json" }),
+    );
+    a.download = "medaka-draft.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }
+};
+show(0);
+
+const entries = samples.map((record) => ({ record, sample: true }));
+const originalTitle = $("title").textContent,
+  originalLead = $("lead").textContent;
+function route() {
+  const r = location.hash === "#register";
+  $("finder").hidden = r;
+  $("registrar").hidden = !r;
+  $("home").classList.toggle("active", !r);
+  $("reg").classList.toggle("active", r);
+  $("title").textContent = r ? originalTitle : "Medaka Finder";
+  $("lead").textContent = r
+    ? originalLead
+    : "架空の系統データと登録案を検索できます。実際の提供情報ではありません。";
+  if (!r) render();
+  window.scrollTo(0, 0);
+}
+$("home").onclick = () => (location.hash = "finder");
+$("reg").onclick = () => (location.hash = "register");
+window.addEventListener("hashchange", route);
+for (const kind of validators.keys()) $("filter").add(new Option(kind, kind));
+function node(parent, tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.append(el);
+  return el;
+}
+const normalize = (s) => s.normalize("NFKC").toLowerCase();
+function render() {
+  const root = $("results");
+  root.replaceChildren();
+  const terms = normalize($("q").value).trim().split(/\s+/);
+  for (const { record: r, sample } of entries) {
+    if ($("filter").value && $("filter").value !== r.カテゴリー) continue;
+    const labels = [
+      "系統名",
+      "学名",
+      "カテゴリー",
+      "説明",
+      ...groups[[...validators.keys()].indexOf(r.カテゴリー)],
+    ];
+    const fields = labels.filter((k) => r[k]);
+    if (!terms.every((t) => fields.some((k) => normalize(r[k]).includes(t))))
+      continue;
+    const row = node(root, "details", "");
+    node(row, "summary", r.系統名 + "　" + r.カテゴリー);
+    node(
+      row,
+      "small",
+      r.学名 + "  /  " + (sample ? "架空の例" : "未申請の登録案"),
+    );
+    node(row, "p", r.説明);
+    const dl = node(row, "dl", "");
+    for (const k of fields.slice(4)) {
+      node(dl, "dt", k);
+      node(dl, "dd", r[k]);
+    }
+  }
+  $("total").textContent =
+    root.childElementCount + " 件 / 全 " + entries.length + " 件";
+  if (!root.childElementCount)
+    node(root, "p", "該当する系統がありません。検索語を減らしてください。");
+}
+function reset() {
+  $("q").value = "";
+  $("filter").value = "";
+  render();
+}
+$("q").oninput = render;
+$("filter").onchange = render;
+$("reset").onclick = reset;
+function addRecord(record) {
+  if (!valid(record)) throw Error();
+  if (!entries.some((x) => JSON.stringify(x.record) === JSON.stringify(record)))
+    entries.unshift({ record, sample: false });
+  reset();
+  $("msg").textContent = "登録案を読み込みました。外部への送信はありません。";
+}
+$("add").onclick = () => {
+  addRecord(draft);
+  location.hash = "finder";
+};
+$("load").onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 1000000) throw Error();
+    addRecord(JSON.parse(await file.text()));
+  } catch {
+    $("msg").textContent =
+      "読み込めません。v0.1形式のJSON（1 MB以内）を選択してください。";
+  }
+  e.target.value = "";
+};
+route();

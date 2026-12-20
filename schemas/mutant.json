@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/medaka/mutant.json",
+  "type": "object",
+  "properties": {
+    "カテゴリー": {
+      "const": "変異体系統"
+    },
+    "遺伝的背景": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "遺伝子名": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "アレル名": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "表現型": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "遺伝様式": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "カテゴリー",
+    "遺伝的背景",
+    "遺伝子名",
+    "アレル名",
+    "表現型",
+    "遺伝様式"
+  ],
+  "allOf": [
+    {
+      "$ref": "common.json"
+    }
+  ],
+  "unevaluatedProperties": false
+}

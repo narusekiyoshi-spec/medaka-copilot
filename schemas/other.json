@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/medaka/other.json",
+  "type": "object",
+  "properties": {
+    "カテゴリー": {
+      "const": "その他・未分類"
+    },
+    "特徴": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "カテゴリー",
+    "特徴"
+  ],
+  "allOf": [
+    {
+      "$ref": "common.json"
+    }
+  ],
+  "unevaluatedProperties": false
+}

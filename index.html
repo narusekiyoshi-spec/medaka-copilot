@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Medaka Copilot | v0.1</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f5f8f8;
+      color: #183943;
+      font:
+        15px/1.65 "Hiragino Sans",
+        "Yu Gothic",
+        sans-serif;
+    }
+    header,
+    nav,
+    article {
+      background: white;
+    }
+    header > div,
+    main,
+    section > div,
+    nav > div {
+      width: min(960px, 92%);
+      margin: auto;
+    }
+    header > div,
+    .row,
+    footer,
+    .brand,
+    nav > div,
+    button {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header > div,
+    .row,
+    footer {
+      justify-content: space-between;
+    }
+    header > div {
+      height: 72px;
+    }
+    .brand {
+      font: bold 22px Arial;
+      letter-spacing: -0.6px;
+    }
+    .tag,
+    small {
+      font: normal 12px/1.6 sans-serif;
+      letter-spacing: 0;
+      color: #587179;
+    }
+    .tag {
+      border: 1px solid #cedcde;
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+    button {
+      font: inherit;
+      font-weight: 600;
+      color: #066f70;
+      background: none;
+      border: 0;
+      cursor: pointer;
+      padding: 7px;
+      border-radius: 7px;
+      font-size: 14px;
+    }
+    button:hover {
+      background: #e9f6f4;
+    }
+    svg {
+      flex: none;
+    }
+    section {
+      background: linear-gradient(106deg, #e6f5f1, #cfeceb);
+      overflow: hidden;
+    }
+    section > div {
+      position: relative;
+      padding: 34px 0 37px;
+    }
+    h1 {
+      font-size: 33px;
+      letter-spacing: 0.05em;
+      margin: 0 0 5px;
+    }
+    p {
+      margin: 0;
+      color: #48676d;
+    }
+    #fish {
+      position: absolute;
+      right: -65px;
+      top: 0;
+      height: 100%;
+      width: 470px;
+    }
+    nav {
+      border-bottom: 1px solid #dce6e7;
+    }
+    nav > div {
+      justify-content: center;
+      gap: 26px;
+      height: 75px;
+    }
+    nav span {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #75888e;
+      font-weight: bold;
+      font-size: 14px;
+    }
+    nav b {
+      display: grid;
+      place-items: center;
+      width: 29px;
+      height: 29px;
+      border-radius: 50%;
+      background: #edf2f3;
+    }
+    nav i {
+      width: 88px;
+      height: 1px;
+      background: #cfdddf;
+    }
+    .current {
+      color: #007977;
+    }
+    .current b {
+      color: white;
+      background: #007e7b;
+    }
+    main {
+      margin: 28px auto;
+    }
+    article,
+    dialog {
+      border: 1px solid #dae5e5;
+      border-radius: 15px;
+      padding: 28px 35px;
+      box-shadow: 0 3px 9px #203f4706;
+    }
+    h2 {
+      font-size: 20px;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h2:before {
+      content: "";
+      width: 4px;
+      height: 21px;
+      background: #008882;
+      border-radius: 3px;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #e3ebec;
+      margin: 20px 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px 24px;
+    }
+    label,
+    .label {
+      display: block;
+      font-size: 14px;
+      font-weight: bold;
+    }
+    em {
+      font: normal 11px sans-serif;
+      color: #ac4733;
+      background: #fff0eb;
+      padding: 3px 6px;
+      border-radius: 4px;
+      margin-left: 8px;
+    }
+    input,
+    textarea,
+    select {
+      display: block;
+      width: 100%;
+      border: 1px solid #bfced2;
+      border-radius: 7px;
+      background: white;
+      padding: 11px 14px;
+      margin-top: 8px;
+      color: #173943;
+      font: normal 15px/1.55 inherit;
+      font-family: inherit;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    select,
+    input {
+      height: 47px;
+    }
+    textarea {
+      height: 151px;
+      resize: vertical;
+    }
+    input::placeholder,
+    textarea::placeholder {
+      color: #83959b;
+    }
+    input:focus,
+    textarea:focus,
+    select:focus {
+      outline: 2px solid #75c7bd;
+    }
+    .description {
+      margin-top: 19px;
+    }
+    .help {
+      font-size: 13px;
+      color: #60777f;
+    }
+    .primary {
+      background: #007b78;
+      color: white;
+      padding: 13px 25px;
+      font-size: 15px;
+      justify-content: center;
+    }
+    .primary:hover {
+      background: #005d5c;
+    }
+    footer {
+      margin: 24px 0 15px;
+    }
+    .outline {
+      border: 1px solid #bdd3d4;
+      padding: 9px 16px;
+    }
+    .drop {
+      border: 1px dashed #9cbabd;
+      background: #f8fbfb;
+      cursor: pointer;
+      border-radius: 8px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 9px;
+      margin-top: 8px;
+      min-height: 58px;
+      color: #147774;
+      position: relative;
+      overflow-wrap: anywhere;
+      padding: 9px;
+    }
+    .drop input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      margin: 0;
+      height: 100%;
+    }
+    .drop:focus-within {
+      outline: 2px solid teal;
+    }
+    dialog {
+      max-width: min(480px, 94%);
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #12343f60;
+    }
+    dialog p {
+      margin: 15px 0;
+    }
+    summary {
+      cursor: pointer;
+      color: #126f70;
+      font-weight: bold;
+    }
+    dt {
+      font-weight: bold;
+      color: #45656b;
+    }
+    dd {
+      margin: 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    dl {
+      display: grid;
+      grid-template-columns: 30% 1fr;
+      gap: 16px;
+    }
+    aside {
+      background: #eaf6f4;
+      padding: 14px;
+      margin: 18px 0;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    #notice {
+      text-align: center;
+      color: #57717a;
+      font-size: 13px;
+      margin: 20px 0 40px;
+    }
+    #sample {
+      background: #e9f6f4;
+      padding: 5px 11px;
+      font-size: 13px;
+    }
+    #sample:hover {
+      background: #d5ece9;
+    }
+    @media (max-width: 850px) {
+      #fish {
+        width: 38%;
+        right: 0;
+      }
+      section p {
+        max-width: 60%;
+      }
+    }
+    @media (max-width: 650px) {
+      .brand {
+        font-size: 17px;
+        gap: 5px;
+      }
+      .brand svg {
+        width: 34px;
+      }
+      .tag {
+        padding: 1px 4px;
+        font-size: 10px;
+      }
+      header > div {
+        height: 60px;
+      }
+      header button {
+        font-size: 12px;
+        gap: 4px;
+      }
+      section > div {
+        padding: 20px 0;
+      }
+      h1 {
+        font-size: 24px;
+      }
+      section p {
+        font-size: 12px;
+        max-width: 67%;
+      }
+      #fish {
+        width: 43%;
+        right: -6%;
+      }
+      nav > div {
+        gap: 6px;
+        height: 66px;
+      }
+      nav span {
+        font-size: 11px;
+        gap: 4px;
+      }
+      nav b {
+        width: 21px;
+        height: 21px;
+      }
+      nav i {
+        width: 12px;
+      }
+      article {
+        padding: 19px 15px;
+      }
+      main {
+        margin-top: 16px;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      footer {
+        flex-wrap: wrap;
+      }
+      footer .primary {
+        margin-left: auto;
+        padding: 12px 15px;
+      }
+      textarea {
+        height: 190px;
+      }
+      input,
+      select,
+      textarea {
+        font-size: 16px;
+      }
+      .help {
+        font-size: 12px;
+      }
+      #sample {
+        font-size: 12px;
+      }
+      h2 {
+        font-size: 18px;
+      }
+      .row {
+        gap: 5px;
+      }
+      dl {
+        font-size: 13px;
+      }
+    }
+    #tabs {
+      display: flex;
+      justify-content: center;
+      background: white;
+      gap: 18px;
+    }
+    #tabs button {
+      border-radius: 0;
+      padding: 11px 7px;
+      color: #526b72;
+    }
+    #tabs button.active {
+      border-bottom: 3px solid teal;
+      color: #006f70;
+    }
+    .filters {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin: 20px 0;
+    }
+    #results details {
+      padding: 16px 0;
+      border-top: 1px solid #dce6e7;
+      overflow-wrap: anywhere;
+    }
+    #results summary {
+      font-size: 17px;
+    }
+    #results p {
+      margin: 5px 0;
+    }
+    #total {
+      font-size: 14px;
+    }
+    #results small {
+      display: block;
+    }
+    #results {
+      margin-top: 12px;
+    }
+    #msg {
+      display: block;
+      margin-top: 8px;
+    }
+    @media (max-width: 600px) {
+      .filters {
+        grid-template-columns: 1fr;
+      }
+      .brand {
+        font-size: 15px;
+      }
+      #tabs {
+        gap: 4px;
+      }
+      #tabs button {
+        font-size: 13px;
+      }
+    }
+  </style>
+  <header>
+    <div>
+      <div class="brand">
+        <svg width="47" height="36" viewBox="0 0 51 36">
+          <path
+            fill="#00847d"
+            d="M1 15Q15 -2 36 13L50 5 47 16 50 26 36 19Q14 28 1 15"
+          />
+          <circle cx="11" cy="13" r="2" fill="white" />
+          <path d="M5 24Q19 33 35 23Q20 39 5 24" fill="#54bcb0" /></svg
+        >Medaka Copilot <span class="tag">v0.1</span>
+      </div>
+      <button onclick="guide.showModal()">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+        >
+          <circle cx="10" cy="10" r="9" />
+          <path d="M7 8a3 3 0 1 1 5 2l-2 2m0 2v2" /></svg
+        >使い方
+      </button>
+    </div>
+  </header>
+  <div id="tabs">
+    <button id="home">系統検索 / Finder</button
+    ><button id="reg">新規登録 / Register</button>
+  </div>
+  <section>
+    <div>
+      <h1 id="title">新規系統登録</h1>
+      <p id="lead">
+        寄託するメダカの情報を入力して、登録用データを作成します。
+      </p>
+      <svg id="fish" viewBox="0 0 480 160" aria-hidden="true">
+        <defs>
+          <linearGradient id="body" x2="0" y2="1">
+            <stop stop-color="#476e72" />
+            <stop offset=".22" stop-color="#91b5ac" />
+            <stop offset=".44" stop-color="#d4ded0" />
+            <stop offset=".55" stop-color="#faf7e4" />
+            <stop offset=".78" stop-color="#e4eadc" />
+            <stop offset="1" stop-color="#99bdbd" />
+          </linearGradient>
+          <pattern id="sc" width="12" height="10" patternUnits="userSpaceOnUse">
+            <path
+              d="M0 0Q10 5 0 10M6 -5Q16 0 6 5Q16 10 6 15"
+              fill="none"
+              stroke="#3d6864"
+              stroke-width=".65"
+              opacity=".5"
+            />
+          </pattern>
+          <path
+            id="bodyP"
+            d="M72 76Q92 72 106 62C157 39 231 59 299 72Q319 76 347 73L346 94Q318 89 293 93C227 103 170 124 120 108Q86 98 72 83L82 81Z"
+          />
+        </defs>
+        <g fill="none" stroke="#fff" opacity=".6" id="waves"></g>
+        <g
+          transform="rotate(-4 240 80)"
+          stroke="#416668"
+          stroke-width="1.1"
+          stroke-linejoin="round"
+        >
+          <g fill="#acccb8" fill-opacity=".75">
+            <path d="M336 77Q363 70 400 51Q392 83 402 110Q370 103 336 91Z" />
+            <path d="M248 68Q265 38 288 43L310 74Z" />
+            <path d="M209 101Q236 134 260 128L298 91Z" />
+            <path d="M170 106L201 131 194 107Z" />
+          </g>
+          <g id="rays" opacity=".57" stroke-width=".8"></g>
+          <use href="#bodyP" fill="url(#body)" />
+          <use href="#bodyP" fill="url(#sc)" stroke="none" />
+          <path
+            d="M128 82Q191 74 344 84"
+            fill="none"
+            stroke="#f7fffe"
+            stroke-width="4"
+          />
+          <path
+            d="M128 84Q193 78 344 85"
+            fill="none"
+            stroke-dasharray="2 2"
+            stroke-width="2"
+          />
+          <path
+            d="M72 76Q95 71 111 61Q127 64 137 89L125 109Q94 100 72 83L82 81Z"
+            fill="url(#body)"
+          />
+          <path d="M120 68Q138 89 118 103M75 82L95 85" fill="none" />
+          <circle cx="104" cy="77" r="12" fill="#e4cf8e" />
+          <circle cx="104" cy="77" r="8" fill="#153039" />
+          <circle cx="101" cy="74" r="3" fill="white" stroke="none" />
+          <path
+            d="M135 89Q155 79 181 97L169 109Q150 106 135 89"
+            fill="#bbd5c4"
+            fill-opacity=".8"
+          />
+          <path
+            d="M136 89L172 104M136 89L176 100M136 89L176 96"
+            opacity=".55"
+          />
+          <g id="spots" stroke="none" fill="#254e55" />
+        </g>
+      </svg>
+    </div>
+  </section>
+  <main id="finder">
+    <article>
+      <h2>系統を探す</h2>
+      <div class="filters">
+        <label
+          >キーワード<input
+            type="search"
+            id="q"
+            placeholder="系統名、学名、表現型など（例：体色）" /></label
+        ><label
+          >カテゴリー<select id="filter">
+            <option value="">すべて</option>
+          </select></label
+        >
+      </div>
+      <div class="row">
+        <p id="total" aria-live="polite"></p>
+        <button id="reset">条件をクリア</button>
+      </div>
+      <div id="results"></div>
+      <hr />
+      <label
+        >保存済みの登録案を読み込む（v0.1 JSON）<input
+          type="file"
+          id="load"
+          accept=".json" /></label
+      ><small id="msg" role="status"
+        >この画面だけに追加します。再読み込みで消えます。</small
+      >
+    </article>
+  </main>
+  <div id="registrar" hidden>
+    <nav>
+      <div>
+        <span><b>1</b>系統情報</span><i></i><span><b>2</b>登録項目の確認</span
+        ><i></i><span><b>3</b>申請プレビュー</span>
+      </div>
+    </nav>
+    <main>
+      <form id="app">
+        <article id="first">
+          <h2>系統の基本情報</h2>
+          <hr />
+          <div class="grid">
+            <label
+              >系統名<em>必須</em
+              ><input
+                id="strain"
+                placeholder="例：ABC1-mutant"
+                required
+                pattern=".*\S.*" /></label
+            ><label
+              >系統カテゴリー<em>必須</em
+              ><select id="kind" required>
+                <option value="">選択してください</option>
+                <option>変異体系統</option>
+                <option>野生由来系統</option>
+                <option>近交系</option>
+                <option>トランスジェニック系統</option>
+                <option>その他・未分類</option>
+              </select></label
+            >
+          </div>
+          <div class="row description">
+            <label for="desc">系統の説明<em>必須</em></label
+            ><button type="button" id="sample">
+              <svg
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                viewBox="0 0 24 24"
+              >
+                <path d="M5 3h10l4 4v14H5zM14 3v6h5M8 12h8M8 16h6" /></svg
+              >入力例を使う
+            </button>
+          </div>
+          <div class="help">
+            由来や遺伝的背景、表現型などを日本語または英語で自由に記述してください。
+          </div>
+          <textarea
+            id="desc"
+            required
+            maxlength="3000"
+            placeholder="例：HD-rRを遺伝的背景とする変異体系統です。ホモ接合体では体色が薄くなり、ヘテロ接合体は野生型と区別できません。"
+          ></textarea>
+          <div class="row">
+            <small>次の画面で、説明文から抽出した項目を編集できます。</small
+            ><small id="count">0 / 3000</small>
+          </div>
+          <hr />
+          <label
+            >関連論文の DOI <small>（任意）</small
+            ><input
+              id="doi"
+              placeholder="例：10.xxxx/xxxxx"
+              pattern="(https?://doi.org/)?10\.[0-9]{4,9}/\S+"
+              title="10. で始まる DOI または DOI の URL を入力してください"
+          /></label>
+          <div class="label description">
+            添付資料 <small>（任意・ファイル名のみ記録）</small>
+          </div>
+          <label class="drop"
+            ><input
+              type="file"
+              id="files"
+              multiple
+              accept=".pdf,.jpg,.jpeg,.png"
+            /><svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+            >
+              <path d="M12 16V3m-6 6 6-6 6 6M3 15v6h18v-6" /></svg
+            ><span id="names"
+              >論文・系統写真を選択（PDF / JPG / PNG）</span
+            ></label
+          >
+        </article>
+        <article hidden id="second">
+          <h2>登録項目の確認</h2>
+          <aside id="hint"></aside>
+          <details>
+            <summary>入力した系統の説明を表示</summary>
+            <p
+              id="original"
+              style="white-space: pre-wrap; overflow-wrap: anywhere"
+            ></p>
+          </details>
+          <hr />
+          <div id="fields" class="grid"></div>
+          <hr />
+          <div class="grid">
+            <label
+              >寄託者名<em>必須</em
+              ><input
+                required
+                id="person"
+                placeholder="例：試験 太郎"
+                pattern=".*\S.*" /></label
+            ><label
+              >所属機関<input id="org" placeholder="例：サンプル大学" /></label
+            ><label
+              >連絡先メールアドレス<input
+                type="email"
+                id="mail"
+                placeholder="例：test@example.org" /></label
+            ><label
+              >公開希望<em>必須</em
+              ><select id="release" required>
+                <option value="">選択してください</option>
+                <option>公開可</option>
+                <option>論文発表まで非公開</option>
+                <option>個別相談</option>
+              </select></label
+            >
+          </div>
+        </article>
+        <article hidden id="third">
+          <h2>申請プレビュー</h2>
+          <aside>
+            内容を確認し、登録案を保存してください。正式な申請・系統番号の発行は行いません。
+          </aside>
+          <dl id="review"></dl>
+          <button type="button" id="add" class="outline">
+            Finderで試す（この画面のみ）
+          </button>
+        </article>
+        <footer>
+          <button type="button" class="outline" id="back">入力をクリア</button
+          ><button class="primary" id="next">登録項目を確認する　→</button>
+        </footer>
+      </form>
+      <div id="notice" role="status">
+        試作版のため、入力内容は外部に送信されません。架空の情報でお試しください。
+      </div>
+    </main>
+  </div>
+  <dialog id="guide">
+    <h2>使い方</h2>
+    <p>
+      1.
+      「新規登録」で系統カテゴリーを選び、「入力例を使う」で架空の例を読み込めます。未選択なら変異体系統の例を表示します。
+    </p>
+    <p>
+      2.
+      説明文から簡易ルールで抽出した候補を確認・修正し、必須項目を補ってください。AIや外部データベースには接続しません。
+    </p>
+    <p>
+      3.
+      プレビューからJSONを保存できます。添付資料は名前のみを含みます。ページを閉じると入力内容は消えます。
+    </p>
+    <button class="primary" onclick="guide.close()">閉じる</button>
+  </dialog>
+  <dialog id="ask">
+    <p id="question"></p>
+    <div class="row">
+      <button onclick="ask.close()">キャンセル</button
+      ><button class="primary" id="yes">実行する</button>
+    </div>
+  </dialog>
+  <script src="app.js"></script>
+</html>

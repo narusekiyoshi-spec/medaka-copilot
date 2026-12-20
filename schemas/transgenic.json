@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/medaka/transgenic.json",
+  "type": "object",
+  "properties": {
+    "カテゴリー": {
+      "const": "トランスジェニック系統"
+    },
+    "導入遺伝子": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "発現組織": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "発現時期": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "カテゴリー",
+    "導入遺伝子",
+    "発現組織",
+    "発現時期"
+  ],
+  "allOf": [
+    {
+      "$ref": "common.json"
+    }
+  ],
+  "unevaluatedProperties": false
+}

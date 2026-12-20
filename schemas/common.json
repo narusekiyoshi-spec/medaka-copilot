@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/medaka/common.json",
+  "type": "object",
+  "properties": {
+    "状態": {
+      "const": "未申請・試作版"
+    },
+    "系統名": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "カテゴリー": {
+      "enum": [
+        "変異体系統",
+        "野生由来系統",
+        "近交系",
+        "トランスジェニック系統",
+        "その他・未分類"
+      ]
+    },
+    "説明": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "学名": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "寄託者": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "所属": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "メール": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "公開希望": {
+      "enum": [
+        "公開可",
+        "論文発表まで非公開",
+        "個別相談"
+      ]
+    },
+    "DOI": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "添付ファイル名": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    }
+  },
+  "required": [
+    "状態",
+    "系統名",
+    "カテゴリー",
+    "説明",
+    "学名",
+    "寄託者",
+    "所属",
+    "メール",
+    "公開希望",
+    "DOI",
+    "添付ファイル名"
+  ]
+}
