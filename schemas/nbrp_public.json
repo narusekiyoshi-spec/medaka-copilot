@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Medaka Copilot public strain v0.2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "strain_id",
+    "strain_name",
+    "strain_type"
+  ],
+  "properties": {
+    "strain_id": {
+      "title": "系統番号",
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "strain_name": {
+      "title": "系統名",
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "strain_type": {
+      "title": "系統区分",
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "symbol": {
+      "title": "シンボル",
+      "type": "string"
+    },
+    "scientific_name": {
+      "title": "学名",
+      "type": "string"
+    },
+    "classification": {
+      "title": "分類",
+      "type": "string"
+    },
+    "characteristics": {
+      "title": "特徴",
+      "type": "string"
+    },
+    "remarks": {
+      "title": "備考",
+      "type": "string"
+    },
+    "genetic_background": {
+      "title": "遺伝的背景",
+      "type": "string"
+    },
+    "reference": {
+      "title": "関連論文",
+      "type": "string"
+    },
+    "pmid": {
+      "title": "PMID",
+      "type": "string"
+    },
+    "doi": {
+      "title": "DOI",
+      "type": "string"
+    },
+    "institution": {
+      "title": "提供機関",
+      "type": "string"
+    },
+    "live_availability": {
+      "title": "生体提供状況",
+      "type": "string"
+    },
+    "frozen_sperm_availability": {
+      "title": "凍結精子提供状況",
+      "type": "string"
+    },
+    "special_affairs": {
+      "title": "特記事項",
+      "type": "string"
+    },
+    "source_url": {
+      "title": "個別系統ページURL",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "最終更新日",
+      "type": "string"
+    }
+  }
+}

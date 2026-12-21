@@ -225,3 +225,7 @@ node_modules/
 test-results/
 medaka-draft*.json
 private/
+medaka-public*.json
+NBRP_Medaka_strains*.csv
+data/raw/
+data/processed/

@@ -1,0 +1,4 @@
+strain_id,strain_name,strain_type,symbol,scientific_name,classification,characteristics,remarks,genetic_background,reference,pmid,doi,institution,live_availability,frozen_sperm_availability,special_affairs,source_url,updated_at
+EX001,Example-Blue,Mutants,blue,Oryzias latipes,,架空例：体色が青い。,,HD-rR,,,,,,,,,
+EX002,Example-Wild,Wild-derived,,Oryzias latipes,,架空例：湖岸の野生由来系統。,,,,,,,,,,,
+EX003,Example-F,Transgenic,,Oryzias latipes,,架空例：網膜の蛍光。,,,,,,,,,,,

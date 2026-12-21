@@ -1,10 +1,10 @@
 {
   "name": "medaka-copilot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AI-assisted resource registration and discovery platform for medaka research",
   "scripts": {
     "test": "npm run build && node --test tests/*.test.js",
-    "build": "esbuild src/main.js --bundle --minify --outfile=app.js"
+    "build": "esbuild src/main.js --bundle --loader:.csv=text --minify --outfile=app.js"
   },
   "keywords": [],
   "author": "",
@@ -15,5 +15,8 @@
     "prettier": "^3.10.3"
   },
   "type": "module",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "papaparse": "^5.7.2"
+  }
 }

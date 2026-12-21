@@ -1,7 +1,20 @@
-# Medaka Copilot v0.1
+# Medaka Copilot v0.2
 AI-assisted resource registration and discovery platform for medaka research
 
-メダカ系統の登録案を作り、研究者がどの語で見つけられるかを試す非公式プロトタイプ。正式な寄託、公開、DB照合、外部AIへの送信は行いません。架空データだけでお試しください。
+メダカ系統の登録案と公開情報を検索できる非公式プロトタイプ。正式な寄託、公開、DB照合、外部AIへの送信は行いません。寄託申請の試用は架空データのみ。取込には利用許可のある公開情報だけを使用してください。
+
+## v0.2 データ取込
+
+ZIPを展開し、import.html または index.html の「データ取込」を開きます。まず「架空の3件で試す」→「正常分のJSONを保存」→「3 件をFinderに追加」→「網膜」を検索してください。取込直後は取込データだけを表示します。条件をクリアするとサンプルや登録案も表示します。
+
+1. [18項目のひな形](data/template.csv) または [架空の例](data/import_example.csv) を参照。UTF-8（BOM可）のCSV・TSV・JSONを選択またはドロップします。上限は1ファイル10 MB、100列、10,000件。ExcelブックはCSV UTF-8に変換してください。
+2. 系統番号 strain_id、系統名 strain_name、系統区分 strain_type が必須。日本語・英語の列名を自動対応し、手動変更できます。選択しなかった列は出力・検索に使いません。元データは保管してください。
+3. 「要確認」「重複」を絞り込み、必要なら原本を修正して再選択します。番号は空行・ヘッダーを除いたレコード順です。前後の空白を除いたIDの完全一致で比較し、大文字小文字と先頭ゼロを区別します。同一ファイル内の同じIDは全行を除外。既に取り込んだIDは上書きしません。
+4. 正常分のJSON保存は今回選択した正常行だけが対象です。追加後は同じIDが取込済みになるため、先に保存してください。再読込で全件消える一時デモです。「取込データを消去」でFinder内の取込分をまとめて解除できます。元ファイルや登録案には影響しません。
+
+CSV・TSVは1系統1レコード。区切り文字や改行を含む値は二重引用符で囲み、内部の引用符は重ねます。JSONは平坦な単一オブジェクト、配列、または strains 配列を持つオブジェクト。IDは文字列で指定し、複数の文献等は1つの文字列にまとめます。対応列に配列やオブジェクトを含む行は要確認です。空欄の任意項目は出力しません。v0.1の寄託登録案は従来どおりFinder下部から1件ずつ読み込みます。
+
+検証は形式・必須値・ID重複・URLの形式が対象です。記述の正しさ、提供状況、公開可否は照合しません。公開対象外の個人情報や採集地点を含むファイルは使わないでください。
 
 ## 3分で試す
 
@@ -14,7 +27,7 @@ JSONには連絡先とファイル名も含まれます。実データの入力�
 
 ## Quick start
 
-Extract the ZIP and open index.html locally. Search the fictional records or select Register → 入力例を使う (load example). Review suggestions, enter a fictional depositor, choose a disclosure preference and export a draft. No application is submitted. Use synthetic data only.
+Extract the ZIP and open index.html locally. Select データ取込 for public data import or 新規登録 → 入力例を使う for a fictional draft. No application is submitted.
 
 ## 開発
 

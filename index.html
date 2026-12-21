@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>Medaka Copilot | v0.1</title>
+  /><title>Medaka Copilot | v0.2</title>
   <style>
     * {
       box-sizing: border-box;
@@ -481,6 +481,129 @@
         font-size: 13px;
       }
     }
+    #importer .row {
+      flex-wrap: wrap;
+    }
+    #dropzone {
+      position: relative;
+      display: grid;
+      place-items: center;
+      gap: 6px;
+      padding: 26px 10px;
+      border: 1.5px dashed #7fb7b5;
+      border-radius: 10px;
+      background: #f2faf9;
+      margin: 20px 0;
+      text-align: center;
+      color: #056761;
+      overflow-wrap: anywhere;
+    }
+    #dropzone input {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    #dropzone.over,
+    #dropzone:focus-within {
+      outline: 3px solid #65b0ad;
+    }
+    #importer button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    #importer table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      text-align: left;
+    }
+    #importer th,
+    #importer td {
+      padding: 9px;
+      border-bottom: 1px solid #dbe6e6;
+      overflow-wrap: anywhere;
+    }
+    #importer th {
+      background: #edf6f6;
+    }
+    #importer select {
+      margin: 0;
+      max-width: 100%;
+      width: auto;
+      font-size: 14px;
+      height: auto;
+      padding: 8px;
+    }
+    #mapping {
+      max-height: 330px;
+      overflow: auto;
+    }
+    #mapping select {
+      width: 100%;
+    }
+    #mapping td {
+      width: 33%;
+    }
+    #stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      text-align: center;
+      background: #f0f7f7;
+      padding: 14px 0;
+      border-radius: 8px;
+      margin: 14px 0;
+    }
+    #stats b {
+      display: block;
+      font-size: 26px;
+      color: #006a68;
+    }
+    #stats small {
+      font-size: 14px;
+    }
+    #importer article {
+      margin-bottom: 18px;
+    }
+    #problem {
+      color: #99371b;
+      overflow-wrap: anywhere;
+    }
+    #report {
+      overflow: auto;
+    }
+    #report table {
+      min-width: 540px;
+    }
+    #report tr.bad {
+      color: #963915;
+      background: #fff8f2;
+    }
+    #importer summary {
+      padding: 10px 0;
+    }
+    #results dd,
+    #results p {
+      white-space: pre-wrap;
+    }
+    @media (max-width: 650px) {
+      #tabs button {
+        font-size: 12px;
+        padding: 10px 4px;
+      }
+      #tabs {
+        gap: 5px;
+      }
+      #importer td {
+        padding: 4px;
+      }
+      #importer select {
+        font-size: 12px;
+      }
+    }
   </style>
   <header>
     <div>
@@ -492,7 +615,7 @@
           />
           <circle cx="11" cy="13" r="2" fill="white" />
           <path d="M5 24Q19 33 35 23Q20 39 5 24" fill="#54bcb0" /></svg
-        >Medaka Copilot <span class="tag">v0.1</span>
+        >Medaka Copilot <span class="tag">v0.2</span>
       </div>
       <button onclick="guide.showModal()">
         <svg
@@ -510,8 +633,9 @@
     </div>
   </header>
   <div id="tabs">
-    <button id="home">系統検索 / Finder</button
-    ><button id="reg">新規登録 / Register</button>
+    <button id="home">系統検索</button>
+    <button id="reg">新規登録</button>
+    <button id="bulk">データ取込</button>
   </div>
   <section>
     <div>
@@ -593,6 +717,71 @@
       </svg>
     </div>
   </section>
+  <main id="importer" hidden>
+    <article>
+      <div class="row">
+        <h2>ファイルを選択</h2>
+        <button id="template">CSVひな形を保存 ↓</button>
+      </div>
+      <label id="dropzone"
+        ><b id="filename">クリックして選択、またはここにドロップ</b>
+        <small>CSV / TSV / JSON　・　UTF-8　・　10 MB以内</small>
+        <input id="upload" type="file" accept=".csv,.tsv,.json"
+      /></label>
+      <div class="row">
+        <small>公開可能な系統情報のみ。外部には送信しません。</small
+        ><button id="example" class="outline">架空の3件で試す</button>
+      </div>
+      <details>
+        <summary>入力形式と必須項目</summary>
+        <p>
+          系統番号、系統名、系統区分の3項目が必須です。1系統1行で、先頭行に列名を入れてください。JSONは単一のオブジェクト、配列、または
+          strains
+          配列を含むオブジェクトに対応します。IDは文字列で指定してください。
+        </p>
+        <small id="listcols"></small>
+      </details>
+      <div id="mappingBox" hidden>
+        <hr />
+        <details id="mapDetails">
+          <summary id="mapTitle">列の対応を確認</summary>
+          <p class="help">
+            対象外の列は保存されません。必要に応じて割り当てを変更してください。
+          </p>
+          <div id="mapping"></div>
+        </details>
+      </div>
+      <p role="alert" id="problem"></p>
+    </article>
+    <article id="inspected" hidden>
+      <div class="row">
+        <h2>検証結果</h2>
+        <select id="status" aria-label="検証結果で絞り込み">
+          <option value="">すべての行</option>
+          <option>正常</option>
+          <option>要確認</option>
+          <option>重複</option>
+        </select>
+      </div>
+      <div id="stats" aria-live="polite"></div>
+      <div id="report"></div>
+      <div class="row">
+        <button id="prev">← 前へ</button><small id="range"></small
+        ><button id="more">次へ →</button>
+      </div>
+      <p class="help">
+        番号は空行を除いたデータの順番です。同じ系統番号の行はすべて除外します。元ファイルを修正後、再選択してください。
+      </p>
+      <hr />
+      <div class="row">
+        <button id="export" class="outline">正常分のJSONを保存 ↓</button
+        ><button class="primary" id="apply">Finderに追加 →</button>
+      </div>
+      <small
+        >追加内容は再読み込みで消えます。残す場合は先にJSONを保存してください。</small
+      >
+    </article>
+  </main>
   <main id="finder">
     <article>
       <h2>系統を探す</h2>
@@ -607,6 +796,16 @@
             <option value="">すべて</option>
           </select></label
         >
+      </div>
+      <div class="row" id="sourceBar">
+        <label
+          >表示対象<select id="source">
+            <option value="">すべて</option>
+            <option value="import">取込データのみ</option>
+            <option value="draft">登録案のみ</option>
+            <option value="sample">架空の例のみ</option>
+          </select></label
+        ><button id="remove" hidden>取込データを消去</button>
       </div>
       <div class="row">
         <p id="total" aria-live="polite"></p>
@@ -777,6 +976,9 @@
   </div>
   <dialog id="guide">
     <h2>使い方</h2>
+    <p>
+      公開系統の一括取込は「データ取込」でファイルを選び、列と検証結果を確認してからFinderに追加します。外部DBは更新しません。
+    </p>
     <p>
       1.
       「新規登録」で系統カテゴリーを選び、「入力例を使う」で架空の例を読み込めます。未選択なら変異体系統の例を表示します。

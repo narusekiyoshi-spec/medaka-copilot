@@ -1,5 +1,7 @@
 import { groups, validators, valid } from "./schema.js";
 import samples from "../data/sample_strains.json";
+import { labels, category } from "./importer.js";
+import { setup } from "./upload.js";
 
 const $ = (id) => document.getElementById(id);
 for (let i = 0; i < 13; i++)
@@ -249,23 +251,31 @@ $("app").onsubmit = (e) => {
 };
 show(0);
 
-const entries = samples.map((record) => ({ record, sample: true }));
+let entries = samples.map((record) => ({ record, sample: true }));
 const originalTitle = $("title").textContent,
   originalLead = $("lead").textContent;
 function route() {
   const r = location.hash === "#register";
-  $("finder").hidden = r;
+  const importing = location.hash === "#import";
+  $("importer").hidden = !importing;
+  $("bulk").classList.toggle("active", importing);
+  $("finder").hidden = r || importing;
   $("registrar").hidden = !r;
-  $("home").classList.toggle("active", !r);
+  $("home").classList.toggle("active", !r && !importing);
   $("reg").classList.toggle("active", r);
   $("title").textContent = r ? originalTitle : "Medaka Finder";
   $("lead").textContent = r
     ? originalLead
-    : "架空の系統データと登録案を検索できます。実際の提供情報ではありません。";
-  if (!r) render();
+    : "系統番号や特徴を検索できます。提供状況は公式情報でご確認ください。";
+  if (importing) {
+    $("title").textContent = "系統データの取込";
+    $("lead").textContent =
+      "列の対応と重複を確認し、正常な行だけをFinderに追加します。";
+  } else if (!r) render();
   window.scrollTo(0, 0);
 }
 $("home").onclick = () => (location.hash = "finder");
+$("bulk").onclick = () => (location.hash = "import");
 $("reg").onclick = () => (location.hash = "register");
 window.addEventListener("hashchange", route);
 for (const kind of validators.keys()) $("filter").add(new Option(kind, kind));
@@ -280,7 +290,47 @@ function render() {
   const root = $("results");
   root.replaceChildren();
   const terms = normalize($("q").value).trim().split(/\s+/);
-  for (const { record: r, sample } of entries) {
+  let count = 0;
+  $("remove").hidden = !entries.some((e) => e.publicData);
+  for (const { record: r, sample, publicData } of entries) {
+    const type = publicData ? "import" : sample ? "sample" : "draft";
+    if ($("source").value && $("source").value !== type) continue;
+    if (publicData) {
+      if ($("filter").value && $("filter").value !== category(r.strain_type))
+        continue;
+      const text = normalize(Object.values(r).join(" "));
+      if (!terms.every((t) => text.includes(t))) continue;
+      count++;
+      if (count > limit) continue;
+      const item = node(root, "details", "");
+      node(
+        item,
+        "summary",
+        r.strain_id + "　" + r.strain_name + "　" + r.strain_type,
+      );
+      node(
+        item,
+        "small",
+        (r.scientific_name || "学名未記載") + " / 取込データ（未照合）",
+      );
+      node(item, "p", r.characteristics || "特徴の記載なし");
+      const fields = node(item, "dl", "");
+      for (const [k, v] of Object.entries(r)) {
+        if (
+          [
+            "strain_id",
+            "strain_type",
+            "strain_name",
+            "scientific_name",
+            "characteristics",
+          ].includes(k)
+        )
+          continue;
+        node(fields, "dt", labels[k]);
+        node(fields, "dd", v);
+      }
+      continue;
+    }
     if ($("filter").value && $("filter").value !== r.カテゴリー) continue;
     const labels = [
       "系統名",
@@ -292,6 +342,8 @@ function render() {
     const fields = labels.filter((k) => r[k]);
     if (!terms.every((t) => fields.some((k) => normalize(r[k]).includes(t))))
       continue;
+    count++;
+    if (count > limit) continue;
     const row = node(root, "details", "");
     node(row, "summary", r.系統名 + "　" + r.カテゴリー);
     node(
@@ -306,18 +358,34 @@ function render() {
       node(dl, "dd", r[k]);
     }
   }
-  $("total").textContent =
-    root.childElementCount + " 件 / 全 " + entries.length + " 件";
+  $("total").textContent = count + " 件 / 全 " + entries.length + " 件";
+  if (count > limit)
+    node(
+      root,
+      "button",
+      "さらに表示（残り " + (count - limit) + " 件）",
+    ).onclick = () => {
+      limit += 100;
+      render();
+    };
   if (!root.childElementCount)
     node(root, "p", "該当する系統がありません。検索語を減らしてください。");
 }
 function reset() {
+  limit = 100;
+  $("source").value = "";
   $("q").value = "";
   $("filter").value = "";
   render();
 }
-$("q").oninput = render;
-$("filter").onchange = render;
+let limit = 100;
+$("q").oninput =
+  $("source").onchange =
+  $("filter").onchange =
+    () => {
+      limit = 100;
+      render();
+    };
 $("reset").onclick = reset;
 function addRecord(record) {
   if (!valid(record)) throw Error();
@@ -342,4 +410,29 @@ $("load").onchange = async (e) => {
   }
   e.target.value = "";
 };
+const refresh = setup(
+  () =>
+    new Set(entries.filter((e) => e.publicData).map((e) => e.record.strain_id)),
+  (records) => {
+    entries = [
+      ...records.map((record) => ({ record, publicData: true })),
+      ...entries,
+    ];
+    reset();
+    $("source").value = "import";
+    $("msg").textContent =
+      records.length + " 件を追加しました。再読み込みで消えます。";
+    location.hash = "finder";
+  },
+);
+$("remove").onclick = () =>
+  confirmIt(
+    "この画面の取込データをすべて消去しますか？ 元ファイルは変更されません。",
+    () => {
+      entries = entries.filter((e) => !e.publicData);
+      reset();
+      refresh();
+      $("msg").textContent = "取込データを消去しました。";
+    },
+  );
 route();
