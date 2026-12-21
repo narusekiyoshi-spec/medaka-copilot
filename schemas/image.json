@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Medaka Copilot image record v0.3",
+  "type": "object",
+  "required": [
+    "image_id",
+    "strain_id"
+  ],
+  "properties": {
+    "image_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "strain_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "image_url": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "image_filename": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "caption": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "image_type": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "source_url": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "license": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "image_filename"
+      ]
+    },
+    {
+      "required": [
+        "image_url"
+      ]
+    }
+  ],
+  "additionalProperties": false
+}

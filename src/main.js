@@ -1,5 +1,6 @@
 import { groups, validators, valid } from "./schema.js";
 import samples from "../data/sample_strains.json";
+import { initPhotos } from "./photos.js";
 import { labels, category } from "./importer.js";
 import { setup } from "./upload.js";
 
@@ -255,19 +256,27 @@ let entries = samples.map((record) => ({ record, sample: true }));
 const originalTitle = $("title").textContent,
   originalLead = $("lead").textContent;
 function route() {
+  const photos = location.hash === "#images";
+  $("pictures").hidden = !photos;
+  $("photos").classList.toggle("active", photos);
   const r = location.hash === "#register";
   const importing = location.hash === "#import";
   $("importer").hidden = !importing;
   $("bulk").classList.toggle("active", importing);
-  $("finder").hidden = r || importing;
+  $("finder").hidden = r || importing || photos;
   $("registrar").hidden = !r;
-  $("home").classList.toggle("active", !r && !importing);
+  $("home").classList.toggle("active", !r && !importing && !photos);
   $("reg").classList.toggle("active", r);
   $("title").textContent = r ? originalTitle : "Medaka Finder";
   $("lead").textContent = r
     ? originalLead
     : "系統番号や特徴を検索できます。提供状況は公式情報でご確認ください。";
-  if (importing) {
+  if (photos) {
+    $("title").textContent = "画像管理";
+    $("lead").textContent =
+      "系統番号で画像をまとめ、説明文や撮影方法から探せます。";
+    pictures.refresh();
+  } else if (importing) {
     $("title").textContent = "系統データの取込";
     $("lead").textContent =
       "列の対応と重複を確認し、正常な行だけをFinderに追加します。";
@@ -276,6 +285,7 @@ function route() {
 }
 $("home").onclick = () => (location.hash = "finder");
 $("bulk").onclick = () => (location.hash = "import");
+$("photos").onclick = () => (location.hash = "images");
 $("reg").onclick = () => (location.hash = "register");
 window.addEventListener("hashchange", route);
 for (const kind of validators.keys()) $("filter").add(new Option(kind, kind));
@@ -298,7 +308,9 @@ function render() {
     if (publicData) {
       if ($("filter").value && $("filter").value !== category(r.strain_type))
         continue;
-      const text = normalize(Object.values(r).join(" "));
+      const text = normalize(
+        Object.values(r).join(" ") + " " + pictures.text(r.strain_id),
+      );
       if (!terms.every((t) => text.includes(t))) continue;
       count++;
       if (count > limit) continue;
@@ -308,6 +320,7 @@ function render() {
         "summary",
         r.strain_id + "　" + r.strain_name + "　" + r.strain_type,
       );
+      pictures.thumbnail(item, r.strain_id, terms);
       node(
         item,
         "small",
@@ -332,14 +345,14 @@ function render() {
       continue;
     }
     if ($("filter").value && $("filter").value !== r.カテゴリー) continue;
-    const labels = [
+    const draftLabels = [
       "系統名",
       "学名",
       "カテゴリー",
       "説明",
       ...groups[[...validators.keys()].indexOf(r.カテゴリー)],
     ];
-    const fields = labels.filter((k) => r[k]);
+    const fields = draftLabels.filter((k) => r[k]);
     if (!terms.every((t) => fields.some((k) => normalize(r[k]).includes(t))))
       continue;
     count++;
@@ -427,12 +440,18 @@ const refresh = setup(
 );
 $("remove").onclick = () =>
   confirmIt(
-    "この画面の取込データをすべて消去しますか？ 元ファイルは変更されません。",
+    "取込データと画像の紐付けをすべて消去しますか？ 元ファイルは変更されません。",
     () => {
       entries = entries.filter((e) => !e.publicData);
+      pictures.clear();
       reset();
       refresh();
       $("msg").textContent = "取込データを消去しました。";
     },
   );
+const pictures = initPhotos(
+  () => entries.filter((e) => e.publicData).map((e) => e.record),
+  confirmIt,
+  render,
+);
 route();

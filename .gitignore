@@ -229,3 +229,6 @@ medaka-public*.json
 NBRP_Medaka_strains*.csv
 data/raw/
 data/processed/
+data/images/
+medaka-images*.json
+NBRP_Medaka_images*.csv

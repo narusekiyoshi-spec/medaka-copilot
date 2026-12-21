@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>Medaka Copilot | v0.2</title>
+  /><title>Medaka Copilot | v0.3</title>
   <style>
     * {
       box-sizing: border-box;
@@ -604,6 +604,124 @@
         font-size: 12px;
       }
     }
+    #pictures .row {
+      flex-wrap: wrap;
+    }
+    #pictures article + article {
+      margin-top: 18px;
+    }
+    #pictures button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    #pictures input[type="file"] {
+      height: auto;
+      padding: 12px;
+      background: #f4faf9;
+      font-size: 14px;
+    }
+    #pictures input::file-selector-button {
+      color: #096663;
+      border: 1px solid #aacfc9;
+      background: white;
+      padding: 6px 9px;
+      border-radius: 5px;
+      margin-right: 9px;
+      cursor: pointer;
+    }
+    #picReport {
+      max-height: 275px;
+      overflow: auto;
+      margin: 12px 0;
+    }
+    #picReport p {
+      font-size: 14px;
+      padding: 6px 0;
+      border-bottom: 1px solid #deebeb;
+      overflow-wrap: anywhere;
+    }
+    #picReport .bad,
+    #picError {
+      color: #9d401d;
+    }
+    #picError {
+      overflow-wrap: anywhere;
+    }
+    .photoGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr));
+      gap: 15px;
+      margin: 16px 0;
+    }
+    .photoGrid figure {
+      margin: 0;
+      overflow: hidden;
+      border-radius: 10px;
+      border: 1px solid #d8e5e4;
+    }
+    .photoGrid figcaption {
+      padding: 12px;
+      overflow-wrap: anywhere;
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+    .photoGrid figcaption small {
+      display: block;
+    }
+    .photoGrid button,
+    .previewPhoto {
+      width: 100%;
+      padding: 0;
+      background: #edf5f5;
+      justify-content: center;
+      min-height: 140px;
+      overflow-wrap: anywhere;
+    }
+    .photoGrid img {
+      width: 100%;
+      height: 165px;
+      object-fit: contain;
+    }
+    .previewPhoto {
+      width: 112px;
+      min-height: 66px;
+      height: 66px;
+      display: inline-flex;
+      margin: 8px 12px 5px 0;
+      vertical-align: middle;
+      font-size: 12px;
+      overflow: hidden;
+    }
+    .previewPhoto img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    #zoom {
+      width: min(1024px, 96vw);
+      max-width: 96vw;
+      padding: 18px;
+      overflow-wrap: anywhere;
+    }
+    #zoom img {
+      display: block;
+      width: 100%;
+      max-height: 64vh;
+      object-fit: contain;
+      background: #eef4f4;
+    }
+    #zoom p {
+      white-space: pre-wrap;
+    }
+    @media (max-width: 520px) {
+      #tabs {
+        gap: 0;
+      }
+      #tabs button {
+        font-size: 12px;
+        padding: 12px 5px;
+      }
+    }
   </style>
   <header>
     <div>
@@ -615,7 +733,7 @@
           />
           <circle cx="11" cy="13" r="2" fill="white" />
           <path d="M5 24Q19 33 35 23Q20 39 5 24" fill="#54bcb0" /></svg
-        >Medaka Copilot <span class="tag">v0.2</span>
+        >Medaka Copilot <span class="tag">v0.3</span>
       </div>
       <button onclick="guide.showModal()">
         <svg
@@ -636,6 +754,7 @@
     <button id="home">系統検索</button>
     <button id="reg">新規登録</button>
     <button id="bulk">データ取込</button>
+    <button id="photos">画像管理</button>
   </div>
   <section>
     <div>
@@ -782,6 +901,92 @@
       >
     </article>
   </main>
+  <main id="pictures" hidden>
+    <article>
+      <div class="row">
+        <h2>画像を系統に紐付ける</h2>
+        <button id="picTemplate" class="outline">画像台帳のひな形 ↓</button>
+      </div>
+      <aside>
+        取込済みの系統：<b id="strainCount"></b>　<a href="#import"
+          >系統データを取り込む</a
+        ><br />
+        <small
+          >初めての方は「データ取込」で架空の3件をFinderに追加し、EX001_01.jpg
+          などの画像を選んでください。</small
+        >
+      </aside>
+      <div class="grid">
+        <label
+          >画像台帳（CSV・TSV・JSON）<input
+            id="picMeta"
+            type="file"
+            accept=".csv,.tsv,.json"
+        /></label>
+        <label
+          >画像ファイル（複数選択可）<input
+            id="picLocal"
+            type="file"
+            multiple
+            accept=".jpg,.jpeg,.png,.webp"
+        /></label>
+      </div>
+      <p class="help">
+        台帳なしの場合は「系統番号_連番.jpg」などの名前で照合します。JPEG・PNG・WebPに対応。URLのみの画像は表示ボタンを押すまで取得しません。
+      </p>
+      <details>
+        <summary>対応する列・保存の注意</summary>
+        <p class="help">
+          image_id、strain_id は必須。image_filename または
+          image_url（HTTPS）が必要です。caption、image_type、source_url、license
+          は任意。UTF-8、1行1画像。画像本体は保存・送信しません。再起動後は系統、台帳、画像を再選択してください。利用許可を確認した資料のみ使用してください。
+        </p>
+      </details>
+      <div id="picError" role="alert"></div>
+      <p id="picStatus" role="status"></p>
+      <div id="picReport"></div>
+      <div class="row">
+        <button id="picReset">選択を解除</button
+        ><button id="picApply" class="primary" disabled>
+          正常な画像を追加
+        </button>
+      </div>
+    </article>
+    <article>
+      <div class="row">
+        <h2>画像ギャラリー</h2>
+        <button id="picSave" class="outline" disabled>
+          画像台帳をJSONで保存 ↓
+        </button>
+      </div>
+      <div class="filters">
+        <label
+          >画像を検索<input
+            type="search"
+            id="picQuery"
+            placeholder="系統番号、系統名、画像説明、撮影方法など" /></label
+        ><label
+          >画像の種類<select id="picFilter">
+            <option value="">すべて</option>
+          </select></label
+        >
+      </div>
+      <div class="row">
+        <p id="picCount" role="status"></p>
+        <button id="picRemove" hidden>画像の紐付けを全解除</button>
+      </div>
+      <div id="gallery" class="photoGrid"></div>
+      <button id="picMore" hidden>さらに表示</button>
+    </article>
+  </main>
+  <dialog id="zoom">
+    <div class="row">
+      <b id="zoomName"></b
+      ><button onclick="this.closest('dialog').close()">閉じる ×</button>
+    </div>
+    <div id="zoomBody"></div>
+    <p id="zoomText"></p>
+  </dialog>
   <main id="finder">
     <article>
       <h2>系統を探す</h2>
@@ -790,7 +995,7 @@
           >キーワード<input
             type="search"
             id="q"
-            placeholder="系統名、学名、表現型など（例：体色）" /></label
+            placeholder="系統名、学名、表現型、画像説明など" /></label
         ><label
           >カテゴリー<select id="filter">
             <option value="">すべて</option>
@@ -976,6 +1181,9 @@
   </div>
   <dialog id="guide">
     <h2>使い方</h2>
+    <p>
+      「画像管理」で画像を取込済み系統に追加できます。検索は画像説明などの文字情報が対象で、画像の内容を自動判定しません。
+    </p>
     <p>
       公開系統の一括取込は「データ取込」でファイルを選び、列と検証結果を確認してからFinderに追加します。外部DBは更新しません。
     </p>
