@@ -10,10 +10,13 @@ import {
   resolveEndpoint,
   extractWithLLM,
   testLLMConnection,
+  suggestSearchQuery,
+  answerWithPapers,
   loadLLMConfig,
   saveLLMConfig,
   clearLLMConfig,
 } from "./llm.js";
+import { searchEuropePmc } from "./papers.js";
 
 const $ = (id) => document.getElementById(id);
 for (let i = 0; i < 6; i++)
@@ -248,13 +251,16 @@ function route() {
   const photos = location.hash === "#images";
   $("pictures").hidden = !photos;
   $("photos").classList.toggle("active", photos);
+  const papers = location.hash === "#papers";
+  $("literature").hidden = !papers;
+  $("lit").classList.toggle("active", papers);
   const r = location.hash === "#register";
   const importing = location.hash === "#import";
   $("importer").hidden = !importing;
   $("bulk").classList.toggle("active", importing);
-  $("finder").hidden = r || importing || photos;
+  $("finder").hidden = r || importing || photos || papers;
   $("registrar").hidden = !r;
-  $("home").classList.toggle("active", !r && !importing && !photos);
+  $("home").classList.toggle("active", !r && !importing && !photos && !papers);
   $("reg").classList.toggle("active", r);
   $("title").textContent = r ? originalTitle : "Medaka Finder";
   $("lead").textContent = r
@@ -265,6 +271,10 @@ function route() {
     $("lead").textContent =
       "系統番号で画像をまとめ、説明文や撮影方法から探せます。";
     pictures.refresh();
+  } else if (papers) {
+    $("title").textContent = "メダカ論文検索";
+    $("lead").textContent =
+      "Europe PMC の公開論文を検索し、取得した抄録を根拠にクラウドAIで引用付き回答を作成できます。";
   } else if (importing) {
     $("title").textContent = "系統データの取込";
     $("lead").textContent =
@@ -275,6 +285,7 @@ function route() {
 $("home").onclick = () => (location.hash = "finder");
 $("bulk").onclick = () => (location.hash = "import");
 $("photos").onclick = () => (location.hash = "images");
+$("lit").onclick = () => (location.hash = "papers");
 $("reg").onclick = () => (location.hash = "register");
 window.addEventListener("hashchange", route);
 for (const kind of validators.keys()) $("filter").add(new Option(kind, kind));
@@ -331,6 +342,16 @@ function render() {
         node(fields, "dt", labels[k]);
         node(fields, "dd", v);
       }
+      const jump = node(item, "button", "この系統を論文検索 →");
+      jump.type = "button";
+      jump.className = "outline litJump";
+      jump.onclick = () =>
+        openLiteratureFor(
+          r.gene_name || r.strain_name || r.strain_id,
+          "「" +
+            (r.strain_name || r.strain_id) +
+            "」に関連するメダカ論文の知見を要約してください。",
+        );
       continue;
     }
     if ($("filter").value && $("filter").value !== r.カテゴリー) continue;
@@ -359,6 +380,14 @@ function render() {
       node(dl, "dt", k);
       node(dl, "dd", r[k]);
     }
+    const jump = node(row, "button", "この系統を論文検索 →");
+    jump.type = "button";
+    jump.className = "outline litJump";
+    jump.onclick = () =>
+      openLiteratureFor(
+        r["遺伝子名"] || r["系統名"],
+        "「" + r["系統名"] + "」に関連するメダカ論文の知見を要約してください。",
+      );
   }
   $("total").textContent = count + " 件 / 全 " + entries.length + " 件";
   if (count > limit)
@@ -468,9 +497,13 @@ function syncLLMSummary() {
   const ready = isLLMReady();
   $("aiDot").classList.toggle("on", ready);
   const spec = PROVIDERS[llmConfig.provider] || PROVIDERS.gemini;
-  $("aiSummary").textContent = ready
+  const text = ready
     ? "クラウドAI: " + spec.label + "（" + llmConfig.model + "）"
     : "クラウドAI: 未設定（既定はオフライン簡易ルール）";
+  $("aiSummary").textContent = text;
+  $("litAiSummary").textContent = ready
+    ? "回答AI: " + spec.label + "（" + llmConfig.model + "）"
+    : "回答AI: 未設定（論文検索のみは設定不要で利用できます）";
 }
 
 function fillAIDialog(cfg) {
@@ -501,6 +534,7 @@ function openAIDialog() {
 
 $("aiOpen").onclick = openAIDialog;
 $("aiConfigBtn").onclick = openAIDialog;
+$("litAiConfig").onclick = openAIDialog;
 $("aiClose").onclick = () => $("aiDialog").close();
 $("aiProvider").onchange = () => {
   const next = defaultConfig($("aiProvider").value);
@@ -655,6 +689,303 @@ $("aiExtract").onclick = () => {
         setStatus("aiStatus", err.message, true);
       } finally {
         $("aiExtract").disabled = false;
+      }
+    },
+  );
+};
+
+let foundPapers = [];
+
+function openLiteratureFor(query, question) {
+  $("litQuery").value = String(query || "").trim();
+  $("litQuestion").value = String(question || "").trim();
+  location.hash = "papers";
+}
+
+function renderPapers(papers) {
+  const list = $("litList");
+  list.replaceChildren();
+  if (!papers.length) {
+    node(
+      list,
+      "p",
+      "該当する論文が見つかりませんでした。英語キーワードを短くするか、「OA論文のみ」を外して再検索してください。",
+    );
+    return;
+  }
+  let autoSelected = 0;
+  for (const p of papers) {
+    const card = document.createElement("div");
+    card.className = "paperCard";
+    const head = document.createElement("div");
+    head.className = "paperHead";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.dataset.refId = p.refId;
+    cb.setAttribute("aria-label", "根拠に含める [" + p.refId + "] " + p.title);
+    if (p.abstract && autoSelected < 6) {
+      cb.checked = true;
+      autoSelected++;
+    }
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "paperTitle";
+    const num = document.createElement("span");
+    num.textContent = "[" + p.refId + "] ";
+    titleWrap.append(num);
+    if (p.url) {
+      const link = document.createElement("a");
+      link.href = p.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = p.title;
+      titleWrap.append(link);
+    } else {
+      titleWrap.append(p.title);
+    }
+    head.append(cb, titleWrap);
+    card.append(head);
+
+    const meta = document.createElement("div");
+    meta.className = "paperMeta";
+    if (p.year) node(meta, "span", p.year);
+    if (p.journal) node(meta, "span", p.journal);
+    if (p.authors) node(meta, "span", p.authors);
+    if (p.pmid) node(meta, "span", "PMID: " + p.pmid);
+    if (p.doi) node(meta, "span", "DOI: " + p.doi);
+    if (p.citedByCount) node(meta, "span", "被引用 " + p.citedByCount + " 件");
+    if (p.isOpenAccess) {
+      const oa = node(meta, "span", "Open Access");
+      oa.className = "oaBadge";
+    }
+    card.append(meta);
+
+    const details = document.createElement("details");
+    node(details, "summary", p.abstract ? "抄録を表示" : "抄録なし");
+    node(
+      details,
+      "p",
+      p.abstract || "この論文には Europe PMC 上の抄録テキストがありません。",
+    );
+    card.append(details);
+    list.append(card);
+  }
+}
+
+$("litBuildQuery").onclick = () => {
+  const question = $("litQuestion").value.trim();
+  if (!question) {
+    setStatus(
+      "litStatus",
+      "先に「質問・調べたいこと」を入力してください。",
+      true,
+    );
+    return;
+  }
+  if (!isLLMReady()) {
+    openAIDialog();
+    setStatus(
+      "aiDialogStatus",
+      "英語検索語の AI 生成には、先にプロバイダーと API キーを設定してください。",
+    );
+    return;
+  }
+  let targetUrl;
+  try {
+    targetUrl = resolveEndpoint(llmConfig);
+  } catch (err) {
+    setStatus("litStatus", err.message, true);
+    return;
+  }
+  const spec = PROVIDERS[llmConfig.provider];
+  const host = new URL(targetUrl).origin;
+  confirmIt(
+    "入力した質問を外部 LLM（" +
+      spec.label +
+      " / " +
+      host +
+      "）に送信して Europe PMC 用の英語検索語を生成しますか？",
+    async () => {
+      $("litBuildQuery").disabled = true;
+      setStatus("litStatus", spec.label + " で英語検索語を生成しています...");
+      try {
+        const res = await suggestSearchQuery(llmConfig, question);
+        $("litQuery").value = res.query;
+        setStatus(
+          "litStatus",
+          "英語検索語を生成しました。" +
+            (res.note ? "（" + res.note + "）" : ""),
+        );
+      } catch (err) {
+        setStatus("litStatus", err.message, true);
+      } finally {
+        $("litBuildQuery").disabled = false;
+      }
+    },
+  );
+};
+
+async function runLiteratureSearch() {
+  const query = $("litQuery").value.trim() || $("litQuestion").value.trim();
+  if (!query) {
+    setStatus(
+      "litStatus",
+      "検索キーワードまたは質問を入力してください。",
+      true,
+    );
+    return;
+  }
+  $("litSearch").disabled = true;
+  setStatus("litStatus", "Europe PMC で論文を検索しています...");
+  setStatus("litAnswerStatus", "");
+  $("litAnswerBox").hidden = true;
+  try {
+    const res = await searchEuropePmc(query, {
+      medakaOnly: $("litMedakaOnly").checked,
+      oaOnly: $("litOaOnly").checked,
+      sort: $("litSort").value,
+      pageSize: 8,
+    });
+    foundPapers = res.papers;
+    $("litResultsBox").hidden = false;
+    $("litMeta").textContent =
+      "表示 " +
+      res.papers.length +
+      " 件 / 該当 " +
+      res.hitCount +
+      " 件（検索式: " +
+      res.queryUsed +
+      "）";
+    renderPapers(res.papers);
+    setStatus(
+      "litStatus",
+      res.papers.length
+        ? "Europe PMC から " + res.papers.length + " 件の論文を取得しました。"
+        : "該当する論文が見つかりませんでした。",
+    );
+  } catch (err) {
+    setStatus("litStatus", err.message, true);
+  } finally {
+    $("litSearch").disabled = false;
+  }
+}
+
+$("litSearch").onclick = runLiteratureSearch;
+$("litQuery").onkeydown = (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    runLiteratureSearch();
+  }
+};
+
+$("litAnswer").onclick = () => {
+  const selectedIds = new Set(
+    Array.from(
+      document.querySelectorAll('#litList input[type="checkbox"]:checked'),
+      (cb) => cb.dataset.refId,
+    ),
+  );
+  const selected = foundPapers.filter((p) => selectedIds.has(p.refId));
+  if (!selected.length) {
+    setStatus(
+      "litAnswerStatus",
+      "根拠として使用する論文にチェックを入れてください。",
+      true,
+    );
+    return;
+  }
+  const question =
+    $("litQuestion").value.trim() ||
+    "「" +
+      $("litQuery").value.trim() +
+      "」について、選択した論文の要点を日本語でまとめてください。";
+  if (!isLLMReady()) {
+    openAIDialog();
+    setStatus(
+      "aiDialogStatus",
+      "論文に基づく AI 回答には、先にプロバイダーと API キーを設定してください。",
+    );
+    return;
+  }
+  let targetUrl;
+  try {
+    targetUrl = resolveEndpoint(llmConfig);
+  } catch (err) {
+    setStatus("litAnswerStatus", err.message, true);
+    return;
+  }
+  const spec = PROVIDERS[llmConfig.provider];
+  const host = new URL(targetUrl).origin;
+  confirmIt(
+    "質問と選択した " +
+      selected.length +
+      " 件の公開論文抄録を外部 LLM（" +
+      spec.label +
+      " / " +
+      host +
+      "）に送信して引用付き回答を作成しますか？",
+    async () => {
+      $("litAnswer").disabled = true;
+      setStatus(
+        "litAnswerStatus",
+        spec.label + " で論文抄録を読み取り、回答を作成しています...",
+      );
+      try {
+        const res = await answerWithPapers(llmConfig, {
+          question,
+          papers: selected,
+        });
+        $("litAnswerText").textContent = res.answer;
+        $("litLimitations").hidden = !res.limitations;
+        $("litLimitations").textContent = res.limitations
+          ? "注意点・抄録の限界：" + res.limitations
+          : "";
+        const citedPapers = res.citedIds
+          .map((id) => foundPapers.find((p) => p.refId === id))
+          .filter(Boolean);
+        const citeBox = $("litCitations");
+        citeBox.replaceChildren();
+        citeBox.hidden = !citedPapers.length;
+        if (citedPapers.length) {
+          node(citeBox, "strong", "引用された論文（原著で確認してください）");
+          const ul = node(citeBox, "ul", "");
+          for (const p of citedPapers) {
+            const li = document.createElement("li");
+            li.append("[" + p.refId + "] ");
+            if (p.url) {
+              const a = document.createElement("a");
+              a.href = p.url;
+              a.target = "_blank";
+              a.rel = "noopener noreferrer";
+              a.textContent = p.title;
+              li.append(a);
+            } else {
+              li.append(p.title);
+            }
+            const suffix = [
+              p.year,
+              p.pmid ? "PMID:" + p.pmid : "",
+              p.doi ? "DOI:" + p.doi : "",
+            ]
+              .filter(Boolean)
+              .join(" / ");
+            if (suffix) li.append("（" + suffix + "）");
+            ul.append(li);
+          }
+        }
+        $("litAnswerBox").hidden = false;
+        setStatus(
+          "litAnswerStatus",
+          spec.label +
+            "（" +
+            llmConfig.model +
+            "）が " +
+            selected.length +
+            " 件の論文をもとに回答を作成しました。",
+        );
+      } catch (err) {
+        setStatus("litAnswerStatus", err.message, true);
+      } finally {
+        $("litAnswer").disabled = false;
       }
     },
   );

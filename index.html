@@ -87,6 +87,9 @@
       position: relative;
       padding: 34px 0 37px;
     }
+    section p {
+      max-width: 58%;
+    }
     h1 {
       font-size: 33px;
       letter-spacing: 0.05em;
@@ -847,13 +850,136 @@
       margin-top: 16px;
       gap: 8px;
     }
+    #literature article + article {
+      margin-top: 18px;
+    }
+    #literature textarea {
+      height: 82px;
+    }
+    #literature .row {
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    #literature button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .litOpts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      margin: 14px 0;
+    }
+    .litOpts .checkRow {
+      margin-top: 0;
+    }
+    .litOpts select {
+      width: auto;
+      height: auto;
+      margin: 0;
+      padding: 7px 10px;
+      font-size: 13px;
+    }
+    .litAnswerBox {
+      background: #f3faf9;
+      border: 1px solid #c3dedd;
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin: 12px 0 18px;
+    }
+    .litAnswerBox h3 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      color: #0e585a;
+    }
+    .litAnswerText {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.75;
+      color: #173943;
+    }
+    .litLimitations {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 7px;
+      background: #fff7ef;
+      border: 1px solid #efd0b7;
+      color: #7c3f1c;
+      font-size: 13px;
+      white-space: pre-wrap;
+    }
+    .litCitations {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid #cfe3e2;
+      font-size: 13px;
+    }
+    .litCitations ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+    }
+    .litCitations a,
+    .paperCard a {
+      color: #056667;
+    }
+    .paperCard {
+      border-top: 1px solid #dce6e7;
+      padding: 14px 0;
+      overflow-wrap: anywhere;
+    }
+    .paperHead {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .paperHead input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      margin: 4px 0 0;
+      flex: none;
+    }
+    .paperTitle {
+      font-weight: bold;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    .paperMeta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      margin: 5px 0 6px 27px;
+      font-size: 12px;
+      color: #536e76;
+    }
+    .oaBadge {
+      background: #e4f6f1;
+      color: #09665c;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-weight: bold;
+    }
+    .paperCard details {
+      margin-left: 27px;
+      font-size: 13px;
+    }
+    .paperCard details p {
+      margin-top: 6px;
+      white-space: pre-wrap;
+    }
+    .litJump {
+      margin-top: 10px;
+      font-size: 13px;
+      padding: 6px 12px;
+    }
     @media (max-width: 520px) {
       #tabs {
         gap: 0;
+        flex-wrap: wrap;
       }
       #tabs button {
         font-size: 12px;
-        padding: 12px 5px;
+        padding: 10px 4px;
       }
     }
   </style>
@@ -894,6 +1020,7 @@
     <button id="reg">新規登録</button>
     <button id="bulk">データ取込</button>
     <button id="photos">画像管理</button>
+    <button id="lit">論文検索</button>
   </div>
   <section>
     <div>
@@ -1302,6 +1429,82 @@
     <div id="zoomBody"></div>
     <p id="zoomText"></p>
   </dialog>
+  <main id="literature" hidden>
+    <article>
+      <h2>メダカ論文を検索して質問する</h2>
+      <label
+        >質問・調べたいこと（日本語または英語）
+        <textarea
+          id="litQuestion"
+          placeholder="例：メダカの体色変異に関わる代表的な遺伝子と表現型を教えてください"
+        ></textarea>
+      </label>
+      <div class="row aiBar">
+        <small id="litQueryHint"
+          >英語キーワードがわかる場合は下の欄に直接入力して検索できます。</small
+        >
+        <button type="button" id="litBuildQuery" class="outline">
+          質問から英語検索語をAI生成
+        </button>
+      </div>
+      <label
+        >Europe PMC 検索キーワード（英語推奨）
+        <input
+          type="search"
+          id="litQuery"
+          placeholder="例：body color pigmentation mutant OR CRISPR"
+        />
+      </label>
+      <div class="litOpts">
+        <label class="checkRow">
+          <input type="checkbox" id="litMedakaOnly" checked />
+          <span>メダカ（Oryzias latipes / medaka）に限定</span>
+        </label>
+        <label class="checkRow">
+          <input type="checkbox" id="litOaOnly" />
+          <span>オープンアクセス（OA）論文のみ</span>
+        </label>
+        <select id="litSort" aria-label="並び順">
+          <option value="">関連度順</option>
+          <option value="P_PDATE_D desc">新しい順</option>
+          <option value="CITED desc">被引用数順</option>
+        </select>
+      </div>
+      <div class="row">
+        <small
+          >検索実行時のみ Europe
+          PMC（ebi.ac.uk）へ接続します。未公開情報は入力しないでください。</small
+        >
+        <button type="button" id="litSearch" class="primary">
+          Europe PMC で論文検索
+        </button>
+      </div>
+      <p id="litStatus" class="aiStatus" role="status"></p>
+    </article>
+    <article id="litResultsBox" hidden>
+      <div class="row">
+        <h2>取得した論文</h2>
+        <small id="litMeta"></small>
+      </div>
+      <div class="row aiBar">
+        <small id="litAiSummary"></small>
+        <div class="aiActions">
+          <button type="button" id="litAnswer" class="primary">
+            選択した論文をもとにクラウドAIで回答
+          </button>
+          <button type="button" id="litAiConfig">AI設定</button>
+        </div>
+      </div>
+      <p id="litAnswerStatus" class="aiStatus" role="status"></p>
+      <div id="litAnswerBox" class="litAnswerBox" hidden>
+        <h3>論文に基づく回答</h3>
+        <div id="litAnswerText" class="litAnswerText"></div>
+        <div id="litLimitations" class="litLimitations" hidden></div>
+        <div id="litCitations" class="litCitations" hidden></div>
+      </div>
+      <div id="litList"></div>
+    </article>
+  </main>
   <main id="finder">
     <article>
       <h2>系統を探す</h2>
