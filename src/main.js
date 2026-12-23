@@ -3,48 +3,29 @@ import samples from "../data/sample_strains.json";
 import { initPhotos } from "./photos.js";
 import { labels, category } from "./importer.js";
 import { setup } from "./upload.js";
+import {
+  PROVIDERS,
+  defaultConfig,
+  validateEndpoint,
+  resolveEndpoint,
+  extractWithLLM,
+  testLLMConnection,
+  loadLLMConfig,
+  saveLLMConfig,
+  clearLLMConfig,
+} from "./llm.js";
 
 const $ = (id) => document.getElementById(id);
-for (let i = 0; i < 13; i++)
+for (let i = 0; i < 6; i++)
   $("waves").innerHTML +=
-    '<path d="M-40 ' +
-    (75 + i * 7) +
-    " Q70 " +
-    (175 + i * 6) +
-    " 245 " +
-    (75 + i * 8) +
-    " T530 " +
-    (36 + i * 8) +
-    '"/>';
-for (let i = 0; i < 12; i++)
-  $("rays").innerHTML +=
-    '<path d="M345 ' +
-    (77 + i * 1.2) +
-    "L" +
-    (396 - 4 * Math.sin(i / 3.5)) +
-    " " +
-    (55 + i * 4.7) +
-    "M" +
-    (253 + i * 3.7) +
-    " 69L" +
-    (270 + i * 2.4) +
-    " " +
-    (48 + Math.abs(i - 5) * 1.8) +
-    "M" +
-    (218 + i * 6) +
-    " 98L" +
-    (230 + i * 3.8) +
-    " " +
-    (118 + 8 * Math.sin(i / 3)) +
-    '"/>';
-for (let i = 0; i < 105; i++)
-  $("spots").innerHTML +=
-    '<circle opacity=".55" cx="' +
-    (135 + ((i * 37) % 190)) +
-    '" cy="' +
-    (57 + ((i * 37) % 190) * 0.11 + ((i * 13) % 9)) +
-    '" r="' +
-    (0.45 + (i % 4) * 0.25) +
+    '<path d="M-20 ' +
+    (96 + i * 11) +
+    " Q110 " +
+    (148 + i * 7) +
+    " 255 " +
+    (92 + i * 9) +
+    " T510 " +
+    (52 + i * 10) +
     '"/>';
 const examples = [
   [
@@ -104,6 +85,10 @@ function confirmIt(q, fn) {
 function clearAll() {
   $("app").reset();
   $("fields").replaceChildren();
+  $("aiStatus").textContent = "";
+  $("aiStatus").className = "aiStatus";
+  $("aiNotes").hidden = true;
+  $("aiNotes").replaceChildren();
   last = "";
   update();
   $("files").onchange();
@@ -139,6 +124,10 @@ function extract() {
   if (key === last) return;
   last = key;
   $("fields").replaceChildren();
+  $("aiStatus").textContent = "";
+  $("aiStatus").className = "aiStatus";
+  $("aiNotes").hidden = true;
+  $("aiNotes").replaceChildren();
   $("original").textContent = t;
   let found = 0;
   const rules = {
@@ -454,4 +443,222 @@ const pictures = initPhotos(
   confirmIt,
   render,
 );
+
+let llmConfig = loadLLMConfig();
+for (const spec of Object.values(PROVIDERS)) {
+  $("aiProvider").add(new Option(spec.label, spec.id));
+}
+
+function isLLMReady(cfg = llmConfig) {
+  const spec = PROVIDERS[cfg.provider];
+  if (!spec) return false;
+  return Boolean(
+    cfg.model.trim() &&
+    cfg.endpoint.trim() &&
+    (!spec.requiresApiKey || cfg.apiKey.trim()),
+  );
+}
+
+function setStatus(id, message, isError = false) {
+  $(id).textContent = message;
+  $(id).className = isError ? "aiStatus err" : "aiStatus";
+}
+
+function syncLLMSummary() {
+  const ready = isLLMReady();
+  $("aiDot").classList.toggle("on", ready);
+  const spec = PROVIDERS[llmConfig.provider] || PROVIDERS.gemini;
+  $("aiSummary").textContent = ready
+    ? "クラウドAI: " + spec.label + "（" + llmConfig.model + "）"
+    : "クラウドAI: 未設定（既定はオフライン簡易ルール）";
+}
+
+function fillAIDialog(cfg) {
+  const spec = PROVIDERS[cfg.provider] || PROVIDERS.gemini;
+  $("aiProvider").value = spec.id;
+  $("aiProviderNote").textContent = spec.note;
+  $("aiModel").value = cfg.model;
+  $("aiEndpoint").value = cfg.endpoint;
+  $("aiKey").value = cfg.apiKey;
+  $("aiRemember").checked = Boolean(cfg.rememberKeyInSession);
+  setStatus("aiDialogStatus", "");
+}
+
+function readAIDialog() {
+  return {
+    provider: $("aiProvider").value,
+    model: $("aiModel").value.trim(),
+    endpoint: $("aiEndpoint").value.trim(),
+    apiKey: $("aiKey").value.trim(),
+    rememberKeyInSession: $("aiRemember").checked,
+  };
+}
+
+function openAIDialog() {
+  fillAIDialog(llmConfig);
+  $("aiDialog").showModal();
+}
+
+$("aiOpen").onclick = openAIDialog;
+$("aiConfigBtn").onclick = openAIDialog;
+$("aiClose").onclick = () => $("aiDialog").close();
+$("aiProvider").onchange = () => {
+  const next = defaultConfig($("aiProvider").value);
+  next.apiKey = "";
+  next.rememberKeyInSession = $("aiRemember").checked;
+  fillAIDialog(next);
+};
+
+$("aiClear").onclick = () => {
+  clearLLMConfig();
+  llmConfig = defaultConfig("gemini");
+  fillAIDialog(llmConfig);
+  syncLLMSummary();
+  setStatus("aiDialogStatus", "設定と API キーを消去しました。");
+};
+
+$("aiSave").onclick = () => {
+  const next = readAIDialog();
+  try {
+    validateEndpoint(next.endpoint);
+    if (!next.model) throw Error("モデル名を入力してください。");
+    llmConfig = next;
+    saveLLMConfig(llmConfig);
+    syncLLMSummary();
+    $("aiDialog").close();
+  } catch (err) {
+    setStatus("aiDialogStatus", err.message, true);
+  }
+};
+
+$("aiTest").onclick = async () => {
+  const next = readAIDialog();
+  $("aiTest").disabled = true;
+  setStatus("aiDialogStatus", "接続を確認しています...");
+  try {
+    await testLLMConnection(next);
+    llmConfig = next;
+    saveLLMConfig(llmConfig);
+    syncLLMSummary();
+    const spec = PROVIDERS[next.provider];
+    setStatus(
+      "aiDialogStatus",
+      spec.label +
+        "（" +
+        next.model +
+        "）への接続に成功し、設定を保存しました。",
+    );
+  } catch (err) {
+    setStatus("aiDialogStatus", err.message, true);
+  } finally {
+    $("aiTest").disabled = false;
+  }
+};
+
+function applyLLMResult(result) {
+  const byField = new Map(result.candidates.map((c) => [c.field, c]));
+  document.querySelectorAll("#fields label").forEach((label) => {
+    const input = label.querySelector("input");
+    if (!input) return;
+    label.querySelectorAll(".aiEvidence").forEach((el) => el.remove());
+    const cand = byField.get(input.dataset.key);
+    const tag = label.querySelector("small");
+    if (!cand) return;
+    input.value = cand.value;
+    if (tag) {
+      tag.textContent = "　AI抽出候補・要確認";
+      tag.style.color = "#007872";
+    }
+    const details = [
+      cand.quote ? "引用：「" + cand.quote + "」" : "",
+      cand.reason ? "要確認：" + cand.reason : "",
+    ]
+      .filter(Boolean)
+      .join(" / ");
+    if (details) {
+      const note = document.createElement("small");
+      note.className = "aiEvidence";
+      note.textContent = details;
+      label.append(note);
+    }
+  });
+
+  $("aiNotes").replaceChildren();
+  const hasNotes = result.questions.length || result.unmapped.length;
+  $("aiNotes").hidden = !hasNotes;
+  if (result.questions.length) {
+    node($("aiNotes"), "h3", "AI からの確認事項");
+    const ul = node($("aiNotes"), "ul", "");
+    for (const q of result.questions) node(ul, "li", q);
+  }
+  if (result.unmapped.length) {
+    node($("aiNotes"), "h3", "既存項目に当てはまらない記述");
+    const ul = node($("aiNotes"), "ul", "");
+    for (const u of result.unmapped) node(ul, "li", u);
+  }
+
+  const spec = PROVIDERS[llmConfig.provider];
+  $("hint").textContent =
+    spec.label +
+    "（" +
+    llmConfig.model +
+    "）から " +
+    result.candidates.length +
+    " 件の候補を取得しました。必ず原文と照合し、不足・修正点を編集してください。";
+}
+
+$("aiExtract").onclick = () => {
+  if (!isLLMReady()) {
+    openAIDialog();
+    setStatus(
+      "aiDialogStatus",
+      "先にプロバイダーと API キーを設定して保存してください。",
+    );
+    return;
+  }
+  let targetUrl;
+  try {
+    targetUrl = resolveEndpoint(llmConfig);
+  } catch (err) {
+    setStatus("aiStatus", err.message, true);
+    return;
+  }
+  const spec = PROVIDERS[llmConfig.provider];
+  const host = new URL(targetUrl).origin;
+  confirmIt(
+    "入力された系統の説明を外部 LLM（" +
+      spec.label +
+      " / " +
+      host +
+      "）に送信して項目候補を抽出しますか？ 個人情報や未公開の実データが含まれていないことを確認してください。",
+    async () => {
+      const k = $("kind").selectedIndex - 1;
+      const fields = ["学名", ...groups[k]];
+      $("aiExtract").disabled = true;
+      setStatus("aiStatus", spec.label + " に問い合わせています...");
+      try {
+        const result = await extractWithLLM(llmConfig, {
+          category: $("kind").value,
+          strainName: $("strain").value.trim(),
+          description: $("desc").value,
+          fields,
+        });
+        applyLLMResult(result);
+        setStatus(
+          "aiStatus",
+          spec.label +
+            "（" +
+            llmConfig.model +
+            "）から抽出候補を反映しました。",
+        );
+      } catch (err) {
+        setStatus("aiStatus", err.message, true);
+      } finally {
+        $("aiExtract").disabled = false;
+      }
+    },
+  );
+};
+
+syncLLMSummary();
 route();

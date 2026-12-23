@@ -96,6 +96,34 @@
       margin: 0;
       color: #48676d;
     }
+    .extLink {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 14px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid #9ecbc7;
+      background: rgba(255, 255, 255, 0.88);
+      color: #056667;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.4;
+      transition:
+        background 0.15s ease,
+        border-color 0.15s ease;
+    }
+    .extLink:hover {
+      background: #ffffff;
+      border-color: #007b78;
+    }
+    .extLink:focus-visible {
+      outline: 2px solid #007b78;
+      outline-offset: 2px;
+    }
     #fish {
       position: absolute;
       right: -65px;
@@ -362,6 +390,12 @@
         font-size: 12px;
         max-width: 67%;
       }
+      .extLink {
+        max-width: 67%;
+        font-size: 11px;
+        padding: 6px 11px;
+        border-radius: 12px;
+      }
       #fish {
         width: 43%;
         right: -6%;
@@ -417,6 +451,14 @@
       }
       .row {
         gap: 5px;
+      }
+      .headerActions {
+        gap: 2px;
+      }
+      .headerActions button {
+        padding: 5px 6px;
+        font-size: 11px;
+        gap: 3px;
       }
       dl {
         font-size: 13px;
@@ -713,6 +755,98 @@
     #zoom p {
       white-space: pre-wrap;
     }
+    .headerActions,
+    .aiActions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .aiDot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #b5c9cc;
+      flex: none;
+    }
+    .aiDot.on {
+      background: #009184;
+    }
+    .aiBar {
+      margin: 12px 0 6px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .aiStatus {
+      font-size: 13px;
+      min-height: 1.4em;
+      margin: 4px 0 10px;
+      color: #0b6968;
+      overflow-wrap: anywhere;
+    }
+    .aiStatus.err {
+      color: #9d381c;
+    }
+    .aiNotes {
+      background: #f5faf9;
+      border: 1px solid #d5e6e5;
+      border-radius: 9px;
+      padding: 12px 15px;
+      margin: 10px 0 16px;
+      font-size: 13px;
+    }
+    .aiNotes h3 {
+      margin: 0 0 6px;
+      font-size: 13px;
+      color: #164f54;
+    }
+    .aiNotes ul {
+      margin: 0 0 10px;
+      padding-left: 18px;
+    }
+    .aiNotes ul:last-child {
+      margin-bottom: 0;
+    }
+    .aiEvidence {
+      display: block;
+      margin-top: 5px;
+      font-weight: normal;
+      color: #4b6970;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    #aiDialog {
+      max-width: min(560px, 94vw);
+      width: 100%;
+    }
+    #aiDialog label {
+      margin-top: 12px;
+    }
+    #aiDialog .aiWarn {
+      background: #fff6ee;
+      border: 1px solid #f0cfb4;
+      color: #7c3c18;
+      margin: 12px 0;
+      font-size: 13px;
+    }
+    .checkRow {
+      display: flex !important;
+      align-items: center;
+      gap: 8px;
+      font-weight: normal !important;
+      font-size: 13px !important;
+      margin-top: 14px;
+    }
+    .checkRow input {
+      width: auto;
+      height: auto;
+      margin: 0;
+    }
+    #aiDialog .row {
+      flex-wrap: wrap;
+      margin-top: 16px;
+      gap: 8px;
+    }
     @media (max-width: 520px) {
       #tabs {
         gap: 0;
@@ -735,19 +869,24 @@
           <path d="M5 24Q19 33 35 23Q20 39 5 24" fill="#54bcb0" /></svg
         >Medaka Copilot <span class="tag">v0.3</span>
       </div>
-      <button onclick="guide.showModal()">
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.6"
-        >
-          <circle cx="10" cy="10" r="9" />
-          <path d="M7 8a3 3 0 1 1 5 2l-2 2m0 2v2" /></svg
-        >使い方
-      </button>
+      <div class="headerActions">
+        <button id="aiOpen" type="button">
+          <span id="aiDot" class="aiDot" aria-hidden="true"></span>AI設定
+        </button>
+        <button type="button" onclick="guide.showModal()">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+          >
+            <circle cx="10" cy="10" r="9" />
+            <path d="M7 8a3 3 0 1 1 5 2l-2 2m0 2v2" /></svg
+          >使い方
+        </button>
+      </div>
     </div>
   </header>
   <div id="tabs">
@@ -762,76 +901,252 @@
       <p id="lead">
         寄託するメダカの情報を入力して、登録用データを作成します。
       </p>
+      <a
+        id="notebookLink"
+        class="extLink"
+        href="https://notebook.google.com/notebook/8d7d71e6-830d-465a-b2c4-de544b3348bf?authuser=1"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M4 3.5h8.5a2 2 0 0 1 2 2v11H6a2 2 0 0 0-2 2z" />
+          <path d="M4 16.5a2 2 0 0 1 2-2h10V4.5" />
+        </svg>
+        <span>NotebookLM（メダカプロトコール集）を別タブで開く</span>
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M11 4h5v5M16 4l-7 7M15 12v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3"
+          />
+        </svg>
+      </a>
       <svg id="fish" viewBox="0 0 480 160" aria-hidden="true">
         <defs>
-          <linearGradient id="body" x2="0" y2="1">
-            <stop stop-color="#476e72" />
-            <stop offset=".22" stop-color="#91b5ac" />
-            <stop offset=".44" stop-color="#d4ded0" />
-            <stop offset=".55" stop-color="#faf7e4" />
-            <stop offset=".78" stop-color="#e4eadc" />
-            <stop offset="1" stop-color="#99bdbd" />
+          <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f79f79" />
+            <stop offset=".38" stop-color="#ffc59e" />
+            <stop offset=".75" stop-color="#fff0dc" />
+            <stop offset="1" stop-color="#ffe0c2" />
           </linearGradient>
-          <pattern id="sc" width="12" height="10" patternUnits="userSpaceOnUse">
-            <path
-              d="M0 0Q10 5 0 10M6 -5Q16 0 6 5Q16 10 6 15"
-              fill="none"
-              stroke="#3d6864"
-              stroke-width=".65"
-              opacity=".5"
-            />
-          </pattern>
-          <path
-            id="bodyP"
-            d="M72 76Q92 72 106 62C157 39 231 59 299 72Q319 76 347 73L346 94Q318 89 293 93C227 103 170 124 120 108Q86 98 72 83L82 81Z"
-          />
+          <linearGradient id="fin" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ffd2b0" stop-opacity=".9" />
+            <stop offset="1" stop-color="#fff4e4" stop-opacity=".62" />
+          </linearGradient>
+          <linearGradient id="bodyMini" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#76cfc5" />
+            <stop offset=".45" stop-color="#b4ece4" />
+            <stop offset="1" stop-color="#f4fffe" />
+          </linearGradient>
+          <linearGradient id="finMini" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#9fe2d9" stop-opacity=".85" />
+            <stop offset="1" stop-color="#ecfffd" stop-opacity=".55" />
+          </linearGradient>
+          <radialGradient id="cheek" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stop-color="#ff8a8a" stop-opacity=".65" />
+            <stop offset="1" stop-color="#ff8a8a" stop-opacity="0" />
+          </radialGradient>
         </defs>
-        <g fill="none" stroke="#fff" opacity=".6" id="waves"></g>
         <g
-          transform="rotate(-4 240 80)"
-          stroke="#416668"
-          stroke-width="1.1"
+          fill="none"
+          stroke="#fff"
+          stroke-width="1.3"
+          opacity=".55"
+          id="waves"
+        ></g>
+        <!-- Water bubbles & gentle sparkles -->
+        <g
+          fill="#ffffff"
+          fill-opacity=".58"
+          stroke="#ffffff"
+          stroke-width="1.2"
+        >
+          <circle cx="88" cy="70" r="5.5" />
+          <circle cx="72" cy="52" r="3.4" />
+          <circle cx="98" cy="40" r="2.2" />
+          <circle cx="330" cy="34" r="3.2" />
+          <circle cx="318" cy="22" r="1.9" />
+          <circle cx="152" cy="134" r="2.5" />
+        </g>
+        <g fill="#ffffff" opacity=".82">
+          <path
+            d="M126 30Q128 36 134 38Q128 40 126 46Q124 40 118 38Q124 36 126 30Z"
+          />
+          <path
+            d="M306 118Q307.5 122 311.5 123.5Q307.5 125 306 129Q304.5 125 300.5 123.5Q304.5 122 306 118Z"
+          />
+        </g>
+        <!-- Main cute medaka -->
+        <g
+          transform="translate(12, 4) rotate(-3 220 84)"
+          stroke="#6b554e"
+          stroke-width="2"
+          stroke-linecap="round"
           stroke-linejoin="round"
         >
-          <g fill="#acccb8" fill-opacity=".75">
-            <path d="M336 77Q363 70 400 51Q392 83 402 110Q370 103 336 91Z" />
-            <path d="M248 68Q265 38 288 43L310 74Z" />
-            <path d="M209 101Q236 134 260 128L298 91Z" />
-            <path d="M170 106L201 131 194 107Z" />
-          </g>
-          <g id="rays" opacity=".57" stroke-width=".8"></g>
-          <use href="#bodyP" fill="url(#body)" />
-          <use href="#bodyP" fill="url(#sc)" stroke="none" />
+          <!-- Tail fin (rounded cute fan) -->
           <path
-            d="M128 82Q191 74 344 84"
-            fill="none"
-            stroke="#f7fffe"
-            stroke-width="4"
+            d="M274 79C297 65 322 50 330 62C336 72 330 81 325 84C331 89 337 99 329 108C320 118 296 104 274 91Z"
+            fill="url(#fin)"
           />
           <path
-            d="M128 84Q193 78 344 85"
+            d="M286 81Q306 72 320 69M287 86Q308 86 320 85M286 90Q306 97 319 100"
             fill="none"
-            stroke-dasharray="2 2"
-            stroke-width="2"
+            stroke="#e09a78"
+            stroke-width="1.2"
+            opacity=".65"
           />
+          <!-- Dorsal fin (medaka back-set rounded fin) -->
           <path
-            d="M72 76Q95 71 111 61Q127 64 137 89L125 109Q94 100 72 83L82 81Z"
+            d="M210 53C220 33 242 32 252 47C256 54 252 63 245 66Z"
+            fill="url(#fin)"
+          />
+          <!-- Anal fin (soft rounded lower fin) -->
+          <path
+            d="M198 112C212 133 240 133 254 114C259 107 254 100 247 98Z"
+            fill="url(#fin)"
+          />
+          <!-- Tiny ventral fin -->
+          <path d="M168 114C173 127 186 128 190 115Z" fill="url(#fin)" />
+          <!-- Plump rounded body -->
+          <path
+            d="M100 84C100 62 128 45 174 47C220 49 258 68 279 79C283 82 283 89 279 92C257 104 218 119 174 119C128 119 100 104 100 84Z"
             fill="url(#body)"
           />
-          <path d="M120 68Q138 89 118 103M75 82L95 85" fill="none" />
-          <circle cx="104" cy="77" r="12" fill="#e4cf8e" />
-          <circle cx="104" cy="77" r="8" fill="#153039" />
-          <circle cx="101" cy="74" r="3" fill="white" stroke="none" />
+          <!-- Soft glossy dorsal highlight -->
           <path
-            d="M135 89Q155 79 181 97L169 109Q150 106 135 89"
-            fill="#bbd5c4"
-            fill-opacity=".8"
+            d="M134 57C162 50 198 54 226 64"
+            fill="none"
+            stroke="#ffffff"
+            stroke-width="4.5"
+            opacity=".62"
           />
           <path
-            d="M136 89L172 104M136 89L176 100M136 89L176 96"
+            d="M138 106C166 113 196 112 224 104"
+            fill="none"
+            stroke="#ffffff"
+            stroke-width="2.5"
+            opacity=".45"
+          />
+          <!-- Rosy cheek blush -->
+          <ellipse
+            cx="144"
+            cy="91"
+            rx="11"
+            ry="6.5"
+            fill="url(#cheek)"
+            stroke="none"
+          />
+          <!-- Cute upturned medaka smile -->
+          <path d="M101 85Q111 91 119 86" fill="none" stroke-width="2.1" />
+          <!-- Gentle gill curve -->
+          <path
+            d="M156 71Q166 86 155 101"
+            fill="none"
+            stroke="#c48a72"
+            stroke-width="1.6"
+            opacity=".65"
+          />
+          <!-- Big sparkling medaka eye -->
+          <circle
+            cx="131"
+            cy="76"
+            r="12.5"
+            fill="#ffffff"
+            stroke="#6b554e"
+            stroke-width="1.8"
+          />
+          <circle cx="130" cy="76.5" r="9.2" fill="#253945" stroke="none" />
+          <circle
+            cx="131"
+            cy="79.5"
+            r="4.8"
+            fill="#3e6274"
+            stroke="none"
             opacity=".55"
           />
-          <g id="spots" stroke="none" fill="#254e55" />
+          <circle cx="126.5" cy="72.5" r="3.6" fill="#ffffff" stroke="none" />
+          <circle cx="134.5" cy="80.5" r="1.6" fill="#ffffff" stroke="none" />
+          <!-- Cute fluttering pectoral fin -->
+          <path
+            d="M162 88C178 82 197 92 192 103C187 112 170 107 161 95Z"
+            fill="url(#fin)"
+          />
+          <path
+            d="M167 93Q179 94 186 98"
+            fill="none"
+            stroke="#e09a78"
+            stroke-width="1.2"
+            opacity=".6"
+          />
+        </g>
+        <!-- Tiny aqua buddy medaka -->
+        <g
+          transform="translate(334, 24) scale(0.45) rotate(6 140 80)"
+          stroke="#3e6f72"
+          stroke-width="3.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path
+            d="M214 78C234 65 256 54 263 66C268 74 263 82 259 85C264 90 268 98 261 106C253 115 234 103 214 91Z"
+            fill="url(#finMini)"
+          />
+          <path d="M164 56C174 39 194 40 201 56Z" fill="url(#finMini)" />
+          <path d="M160 108C172 126 196 125 205 106Z" fill="url(#finMini)" />
+          <path
+            d="M84 84C84 62 110 47 148 49C182 51 206 69 220 79C224 82 224 88 220 91C205 102 180 116 148 116C110 116 84 102 84 84Z"
+            fill="url(#bodyMini)"
+          />
+          <path
+            d="M114 59C136 53 164 56 184 65"
+            fill="none"
+            stroke="#ffffff"
+            stroke-width="6"
+            opacity=".7"
+          />
+          <ellipse
+            cx="122"
+            cy="91"
+            rx="11"
+            ry="7"
+            fill="url(#cheek)"
+            stroke="none"
+          />
+          <path d="M86 85Q95 91 103 86" fill="none" stroke-width="3.2" />
+          <circle
+            cx="111"
+            cy="76"
+            r="12"
+            fill="#ffffff"
+            stroke="#3e6f72"
+            stroke-width="2.8"
+          />
+          <circle cx="110" cy="76.5" r="8.6" fill="#1e3d47" stroke="none" />
+          <circle cx="106.5" cy="72.5" r="3.5" fill="#ffffff" stroke="none" />
+          <circle cx="114" cy="80.5" r="1.7" fill="#ffffff" stroke="none" />
+          <path
+            d="M138 88C152 83 168 92 163 102C159 110 144 106 137 95Z"
+            fill="url(#finMini)"
+          />
         </g>
       </svg>
     </div>
@@ -1123,6 +1438,17 @@
         <article hidden id="second">
           <h2>登録項目の確認</h2>
           <aside id="hint"></aside>
+          <div id="aiBar" class="row aiBar">
+            <small id="aiSummary"></small>
+            <div class="aiActions">
+              <button type="button" id="aiExtract" class="outline">
+                クラウドAIで抽出
+              </button>
+              <button type="button" id="aiConfigBtn">AI設定</button>
+            </div>
+          </div>
+          <p id="aiStatus" class="aiStatus" role="status"></p>
+          <div id="aiNotes" class="aiNotes" hidden></div>
           <details>
             <summary>入力した系統の説明を表示</summary>
             <p
@@ -1200,6 +1526,53 @@
       プレビューからJSONを保存できます。添付資料は名前のみを含みます。ページを閉じると入力内容は消えます。
     </p>
     <button class="primary" onclick="guide.close()">閉じる</button>
+  </dialog>
+  <dialog id="aiDialog">
+    <h2>クラウド LLM 連携設定</h2>
+    <aside class="aiWarn">
+      外部クラウド LLM
+      へ入力文を送信します。試用では架空データのみを使用し、未公開の実データや個人情報は送信しないでください。API
+      キーは JSON 保存や Git には含まれません。
+    </aside>
+    <label
+      >LLM プロバイダー
+      <select id="aiProvider"></select>
+    </label>
+    <small id="aiProviderNote"></small>
+    <label
+      >モデル名
+      <input id="aiModel" placeholder="例：gemini-2.5-flash" />
+    </label>
+    <label
+      >接続先 URL（エンドポイント）
+      <input
+        id="aiEndpoint"
+        type="url"
+        placeholder="https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+      />
+    </label>
+    <label
+      >API キー
+      <input
+        id="aiKey"
+        type="password"
+        autocomplete="off"
+        placeholder="テスト用の API キーを入力（ローカル中継等は空欄可）"
+      />
+    </label>
+    <label class="checkRow">
+      <input id="aiRemember" type="checkbox" />
+      <span>このタブを閉じるまで API キーを一時保持する（sessionStorage）</span>
+    </label>
+    <p id="aiDialogStatus" class="aiStatus" role="status"></p>
+    <div class="row">
+      <button type="button" id="aiClear">設定を消去</button>
+      <div class="aiActions">
+        <button type="button" id="aiTest" class="outline">接続テスト</button>
+        <button type="button" id="aiClose">閉じる</button>
+        <button type="button" id="aiSave" class="primary">保存</button>
+      </div>
+    </div>
   </dialog>
   <dialog id="ask">
     <p id="question"></p>
