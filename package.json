@@ -1,6 +1,6 @@
 {
   "name": "medaka-copilot",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "AI-assisted resource registration and discovery platform for medaka research",
   "scripts": {
     "test": "npm run build && node --test tests/*.test.js",

@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width,initial-scale=1"
-  /><title>Medaka Copilot | v0.3</title>
+  /><title>Medaka Copilot | v0.4</title>
   <style>
     * {
       box-sizing: border-box;
@@ -1057,7 +1057,7 @@
           />
           <circle cx="11" cy="13" r="2" fill="white" />
           <path d="M5 24Q19 33 35 23Q20 39 5 24" fill="#54bcb0" /></svg
-        >Medaka Copilot <span class="tag">v0.3</span>
+        >Medaka Copilot <span class="tag">v0.4</span>
       </div>
       <div class="headerActions">
         <button id="aiOpen" type="button">
@@ -1095,7 +1095,7 @@
       <a
         id="notebookLink"
         class="extLink"
-        href="https://notebook.google.com/notebook/8d7d71e6-830d-465a-b2c4-de544b3348bf?authuser=1"
+        href="https://notebook.google.com/notebook/8d7d71e6-830d-465a-b2c4-de544b3348bf"
         target="_blank"
         rel="noopener noreferrer"
       >
@@ -1850,24 +1850,26 @@
     </main>
   </div>
   <dialog id="guide">
-    <h2>使い方</h2>
+    <h2>使い方（v0.4 試作版）</h2>
     <p>
-      「画像管理」で画像を取込済み系統に追加できます。検索は画像説明などの文字情報が対象で、画像の内容を自動判定しません。
+      既定ではオフラインで動作し、外部へ自動送信しません。架空データまたは公開情報でお試しください。
     </p>
     <p>
-      公開系統の一括取込は「データ取込」でファイルを選び、列と検証結果を確認してからFinderに追加します。外部DBは更新しません。
+      1. <b>系統検索・新規登録・データ取込</b>：登録案の作成、CSV/TSV/JSON
+      の一括取込、キーワード検索を API キーなしで利用できます。
     </p>
     <p>
-      1.
-      「新規登録」で系統カテゴリーを選び、「入力例を使う」で架空の例を読み込めます。未選択なら変異体系統の例を表示します。
+      2. <b>論文検索（Europe PMC）</b>：公開論文を検索して抄録や DOI
+      を確認できます。
     </p>
     <p>
-      2.
-      説明文から簡易ルールで抽出した候補を確認・修正し、必須項目を補ってください。AIや外部データベースには接続しません。
+      3. <b>クラウド AI 機能（任意）</b>：右上の「AI設定」で Gemini / OpenAI
+      互換 / Claude 等の API キーを設定すると、登録項目の AI
+      抽出、論文抄録に基づく引用付き回答、画像アップロードからの類似系統検索を明示同意のうえで試せます。
     </p>
     <p>
-      3.
-      プレビューからJSONを保存できます。添付資料は名前のみを含みます。ページを閉じると入力内容は消えます。
+      4. <b>データ保持</b>：API キーは JSON
+      保存に含まれません。ページを閉じると登録案や取込データは消えます。
     </p>
     <button class="primary" onclick="guide.close()">閉じる</button>
   </dialog>
