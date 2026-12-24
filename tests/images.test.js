@@ -2,6 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { keys, match, metadata } from "../src/imageRecords.js";
 const ids = new Set(["EX001"]);
 const files = [{ name: "EX001_01.jpg" }, { name: "EX001_02.jpg" }];
@@ -79,7 +82,7 @@ test("gallery, Finder, metadata export, reset and explicit URL consent", async (
   assert.match(await p.innerText("#picStatus"), /要確認 1/);
   await p.setInputFiles(
     "#picMeta",
-    new URL("../data/images_example.csv", import.meta.url).pathname,
+    fileURLToPath(new URL("../data/images_example.csv", import.meta.url)),
   );
   await p.waitForSelector("#picApply:enabled");
   await p.click("#picApply");
@@ -92,7 +95,10 @@ test("gallery, Finder, metadata export, reset and explicit URL consent", async (
   );
   await p.keyboard.press("Escape");
   await p.fill("#picQuery", "");
-  await p.screenshot({ path: "/tmp/mc-gallery.jpg", fullPage: true });
+  await p.screenshot({
+    path: join(tmpdir(), "mc-gallery.jpg"),
+    fullPage: true,
+  });
   await p.click("#home");
   await p.fill("#q", "背面");
   assert.equal(await p.locator("#results summary img").count(), 1);

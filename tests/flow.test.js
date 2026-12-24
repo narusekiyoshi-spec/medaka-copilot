@@ -65,5 +65,12 @@ test("offline UI", async (t) => {
     });
   await p.setViewportSize({ width: 375, height: 812 });
   assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
+  const nb = p.locator("#notebookLink");
+  assert.equal(
+    await nb.getAttribute("href"),
+    "https://notebook.google.com/notebook/8d7d71e6-830d-465a-b2c4-de544b3348bf",
+  );
+  assert.equal(await nb.getAttribute("target"), "_blank");
+  assert.equal(await nb.getAttribute("rel"), "noopener noreferrer");
   assert.deepEqual(errors, []);
 });
