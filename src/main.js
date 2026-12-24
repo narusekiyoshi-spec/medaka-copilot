@@ -12,6 +12,8 @@ import {
   testLLMConnection,
   suggestSearchQuery,
   answerWithPapers,
+  analyzeImageForStrains,
+  rankImageMatches,
   loadLLMConfig,
   saveLLMConfig,
   clearLLMConfig,
@@ -504,6 +506,9 @@ function syncLLMSummary() {
   $("litAiSummary").textContent = ready
     ? "回答AI: " + spec.label + "（" + llmConfig.model + "）"
     : "回答AI: 未設定（論文検索のみは設定不要で利用できます）";
+  $("imgAiSummary").textContent = ready
+    ? "解析AI: " + spec.label + "（" + llmConfig.model + "）"
+    : "解析AI: 未設定（AI設定からキーを登録してください）";
 }
 
 function fillAIDialog(cfg) {
@@ -535,6 +540,11 @@ function openAIDialog() {
 $("aiOpen").onclick = openAIDialog;
 $("aiConfigBtn").onclick = openAIDialog;
 $("litAiConfig").onclick = openAIDialog;
+$("imgSearchAiConfig").onclick = openAIDialog;
+$("finderImgSearch").onclick = () => {
+  location.hash = "images";
+  $("imgSearchFile").focus();
+};
 $("aiClose").onclick = () => $("aiDialog").close();
 $("aiProvider").onchange = () => {
   const next = defaultConfig($("aiProvider").value);
@@ -986,6 +996,362 @@ $("litAnswer").onclick = () => {
         setStatus("litAnswerStatus", err.message, true);
       } finally {
         $("litAnswer").disabled = false;
+      }
+    },
+  );
+};
+
+let queryImage = null;
+let lastImageAnalysis = null;
+
+function clearQueryImage() {
+  if (queryImage?.previewUrl) URL.revokeObjectURL(queryImage.previewUrl);
+  queryImage = null;
+  lastImageAnalysis = null;
+  $("imgSearchFile").value = "";
+  $("imgSearchPreview").removeAttribute("src");
+  $("imgSearchPreviewWrap").hidden = true;
+  $("imgSearchRun").disabled = true;
+  $("imgSearchResult").hidden = true;
+  setStatus("imgSearchStatus", "");
+}
+
+function readBlobAsBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const s = String(reader.result || "");
+      const idx = s.indexOf(",");
+      resolve(idx >= 0 ? s.slice(idx + 1) : s);
+    };
+    reader.onerror = () =>
+      reject(Error("画像ファイルの読み込みに失敗しました。"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function prepareImagePayload(file) {
+  const allowed = ["image/jpeg", "image/png", "image/webp"];
+  const mime =
+    file.type ||
+    (file.name.toLowerCase().endsWith(".png")
+      ? "image/png"
+      : file.name.toLowerCase().endsWith(".webp")
+        ? "image/webp"
+        : "image/jpeg");
+  if (!allowed.includes(mime)) {
+    throw Error("JPEG・PNG・WebP 形式の画像を選択してください。");
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    throw Error("20 MB 以内の画像を選択してください。");
+  }
+  const previewUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () =>
+        reject(
+          Error("画像を開けませんでした。破損していないか確認してください。"),
+        );
+      el.src = previewUrl;
+    });
+    const maxDim = 1024;
+    const scale = Math.min(
+      1,
+      maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1),
+    );
+    const width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+    const height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+    let outMime = mime === "image/png" ? "image/png" : "image/jpeg";
+    let base64 = "";
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL(outMime, 0.85);
+        const idx = dataUrl.indexOf(",");
+        if (idx >= 0) base64 = dataUrl.slice(idx + 1);
+      }
+    } catch {
+      base64 = "";
+    }
+    if (!base64) {
+      outMime = mime;
+      base64 = await readBlobAsBase64(file);
+    }
+    return {
+      name: file.name,
+      mimeType: outMime,
+      base64,
+      width: img.naturalWidth,
+      height: img.naturalHeight,
+      previewUrl,
+    };
+  } catch (err) {
+    URL.revokeObjectURL(previewUrl);
+    throw err;
+  }
+}
+
+function buildStrainCatalog() {
+  return entries.map(({ record: r, sample, publicData }, idx) => {
+    if (publicData) {
+      const cat = category(r.strain_type);
+      const summary = [
+        r.strain_id,
+        r.scientific_name,
+        r.strain_type,
+        r.gene_name,
+        r.characteristics,
+        r.remarks,
+      ]
+        .filter(Boolean)
+        .join(" / ");
+      return {
+        entryId: String(idx + 1),
+        name: r.strain_id + " " + r.strain_name,
+        searchKey: r.strain_id || r.strain_name,
+        paperKey: r.gene_name || r.strain_name || r.strain_id,
+        category: cat,
+        scientificName: r.scientific_name || "",
+        originLabel: "取込データ",
+        summary,
+        images: pictures.text(r.strain_id),
+      };
+    }
+    const extra = groups[[...validators.keys()].indexOf(r.カテゴリー)] || [];
+    const summary = [
+      r.学名,
+      r.説明,
+      ...extra.map((k) => (r[k] ? k + ":" + r[k] : "")),
+    ]
+      .filter(Boolean)
+      .join(" / ");
+    return {
+      entryId: String(idx + 1),
+      name: r.系統名,
+      searchKey: r.系統名,
+      paperKey: r["遺伝子名"] || r["導入遺伝子"] || r.系統名,
+      category: r.カテゴリー,
+      scientificName: r.学名 || "",
+      originLabel: sample ? "架空の例" : "登録案",
+      summary,
+      images: "",
+    };
+  });
+}
+
+function renderImageSearchResult(analysis, ranked) {
+  lastImageAnalysis = analysis;
+  $("imgSearchSummary").textContent = analysis.summary;
+
+  const chips = $("imgSearchChips");
+  chips.replaceChildren();
+  for (const cat of analysis.suspectedCategories) {
+    const c = node(chips, "span", "推定区分: " + cat);
+    c.className = "chip cat";
+  }
+  for (const kw of [...analysis.phenotypes, ...analysis.searchKeywords].slice(
+    0,
+    12,
+  )) {
+    const c = node(chips, "span", kw);
+    c.className = "chip";
+  }
+
+  $("imgSearchLimitations").hidden = !analysis.limitations;
+  $("imgSearchLimitations").textContent = analysis.limitations
+    ? "注意点・画像解析の限界：" + analysis.limitations
+    : "";
+
+  const box = $("imgSearchMatches");
+  box.replaceChildren();
+  if (!ranked.length) {
+    node(
+      box,
+      "p",
+      "現在読み込まれている系統の中に強く一致する候補が見つかりませんでした。「データ取込」で系統データを追加するか、上のボタンから論文検索（Europe PMC）をお試しください。",
+    );
+  } else {
+    for (const m of ranked.slice(0, 10)) {
+      const card = document.createElement("div");
+      card.className = "matchCard";
+      const head = document.createElement("div");
+      head.className = "matchHead";
+      const badge = node(head, "span", "類似度：" + m.similarity);
+      badge.className =
+        "simBadge" +
+        (m.similarity === "中" ? " mid" : m.similarity === "低" ? " low" : "");
+      const srcTag = node(head, "span", m.source);
+      srcTag.className = "tag";
+      node(head, "strong", m.item.name);
+      node(head, "small", m.item.category + " / " + m.item.originLabel);
+      card.append(head);
+
+      node(card, "p", m.reason);
+      const actions = document.createElement("div");
+      actions.className = "aiActions";
+      actions.style.marginTop = "8px";
+      const toFinder = node(actions, "button", "Finder で表示");
+      toFinder.type = "button";
+      toFinder.className = "outline";
+      toFinder.onclick = () => {
+        reset();
+        $("q").value = m.item.searchKey;
+        render();
+        location.hash = "finder";
+      };
+      const toPaper = node(actions, "button", "この系統を論文検索 →");
+      toPaper.type = "button";
+      toPaper.className = "outline";
+      toPaper.onclick = () =>
+        openLiteratureFor(
+          m.item.paperKey,
+          "「" +
+            m.item.name +
+            "」および観察特徴（" +
+            analysis.phenotypes.slice(0, 3).join("・") +
+            "）に関連するメダカ論文の知見を要約してください。",
+        );
+      card.append(actions);
+      box.append(card);
+    }
+  }
+  $("imgSearchResult").hidden = false;
+}
+
+$("imgSearchFile").onchange = async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  setStatus("imgSearchStatus", "画像を読み込んでいます...");
+  try {
+    const prepared = await prepareImagePayload(file);
+    if (queryImage?.previewUrl) URL.revokeObjectURL(queryImage.previewUrl);
+    queryImage = prepared;
+    $("imgSearchPreview").src = prepared.previewUrl;
+    $("imgSearchInfo").textContent =
+      prepared.name + "（" + prepared.width + " × " + prepared.height + " px）";
+    $("imgSearchPreviewWrap").hidden = false;
+    $("imgSearchRun").disabled = false;
+    $("imgSearchResult").hidden = true;
+    setStatus(
+      "imgSearchStatus",
+      "画像を選択しました。「クラウドAIで類似系統を検索」を押して解析できます。",
+    );
+  } catch (err) {
+    setStatus("imgSearchStatus", err.message, true);
+  }
+};
+
+$("imgSearchClear").onclick = clearQueryImage;
+
+$("imgSearchToFinder").onclick = () => {
+  if (!lastImageAnalysis) return;
+  reset();
+  const kw =
+    lastImageAnalysis.searchKeywords[0] ||
+    lastImageAnalysis.phenotypes[0] ||
+    "";
+  $("q").value = kw;
+  if (
+    $("imgSearchFocus").checked &&
+    lastImageAnalysis.suspectedCategories.length === 1
+  ) {
+    $("filter").value = lastImageAnalysis.suspectedCategories[0];
+  }
+  render();
+  location.hash = "finder";
+};
+
+$("imgSearchToPapers").onclick = () => {
+  if (!lastImageAnalysis) return;
+  const q =
+    lastImageAnalysis.englishQuery ||
+    lastImageAnalysis.searchKeywords.slice(0, 3).join(" ");
+  openLiteratureFor(
+    q,
+    "画像から観察された特徴（" +
+      lastImageAnalysis.summary.slice(0, 120) +
+      "）に類似するメダカの変異体またはトランスジェニック系統の報告を教えてください。",
+  );
+};
+
+$("imgSearchRun").onclick = () => {
+  if (!queryImage) {
+    setStatus(
+      "imgSearchStatus",
+      "先に検索したいメダカ画像を選択してください。",
+      true,
+    );
+    return;
+  }
+  if (!isLLMReady()) {
+    openAIDialog();
+    setStatus(
+      "aiDialogStatus",
+      "画像解析による類似系統検索には、先にプロバイダーと API キーを設定してください。",
+    );
+    return;
+  }
+  let targetUrl;
+  try {
+    targetUrl = resolveEndpoint(llmConfig);
+  } catch (err) {
+    setStatus("imgSearchStatus", err.message, true);
+    return;
+  }
+  const spec = PROVIDERS[llmConfig.provider];
+  const host = new URL(targetUrl).origin;
+  const focus = $("imgSearchFocus").checked;
+  const fullCatalog = buildStrainCatalog();
+  const targetCategories = new Set(["変異体系統", "トランスジェニック系統"]);
+  const catalogForAI = focus
+    ? [
+        ...fullCatalog.filter((c) => targetCategories.has(c.category)),
+        ...fullCatalog.filter((c) => !targetCategories.has(c.category)),
+      ]
+    : fullCatalog;
+
+  confirmIt(
+    "選択した画像（最大 1024px に縮小）と登録済み系統候補一覧を外部 LLM（" +
+      spec.label +
+      " / " +
+      host +
+      "）に送信して類似系統を検索しますか？ 未公開の研究画像や個人情報が含まれていないことを確認してください。",
+    async () => {
+      $("imgSearchRun").disabled = true;
+      setStatus(
+        "imgSearchStatus",
+        spec.label + " で画像を解析し、類似する系統を検索しています...",
+      );
+      try {
+        const analysis = await analyzeImageForStrains(llmConfig, {
+          image: { mimeType: queryImage.mimeType, base64: queryImage.base64 },
+          note: $("imgSearchNote").value,
+          focusMutantTransgenic: focus,
+          candidates: catalogForAI,
+        });
+        const ranked = rankImageMatches(analysis, fullCatalog, {
+          focusMutantTransgenic: focus,
+        });
+        renderImageSearchResult(analysis, ranked);
+        setStatus(
+          "imgSearchStatus",
+          spec.label +
+            "（" +
+            llmConfig.model +
+            "）による画像解析が完了しました（候補 " +
+            ranked.length +
+            " 件）。",
+        );
+      } catch (err) {
+        setStatus("imgSearchStatus", err.message, true);
+      } finally {
+        $("imgSearchRun").disabled = !queryImage;
       }
     },
   );

@@ -972,6 +972,70 @@
       font-size: 13px;
       padding: 6px 12px;
     }
+    .imgPreviewWrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin: 12px 0;
+      padding: 12px;
+      border: 1px solid #d5e6e5;
+      border-radius: 9px;
+      background: #f6fbfa;
+    }
+    .imgPreviewWrap img {
+      width: 140px;
+      height: 105px;
+      object-fit: contain;
+      border-radius: 6px;
+      background: #e9f3f3;
+      border: 1px solid #cfe0df;
+    }
+    .chipList {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 8px 0 12px;
+    }
+    .chip {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: #e4f4f2;
+      color: #095f60;
+      font-weight: 600;
+    }
+    .chip.cat {
+      background: #fff1e5;
+      color: #8f4318;
+    }
+    .matchCard {
+      border-top: 1px solid #d5e6e5;
+      padding: 12px 0;
+      overflow-wrap: anywhere;
+    }
+    .matchHead {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .simBadge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: bold;
+      background: #007b78;
+      color: white;
+    }
+    .simBadge.mid {
+      background: #3d8f8b;
+    }
+    .simBadge.low {
+      background: #7c979c;
+    }
     @media (max-width: 520px) {
       #tabs {
         gap: 0;
@@ -1344,6 +1408,78 @@
     </article>
   </main>
   <main id="pictures" hidden>
+    <article id="imageSearchCard">
+      <div class="row">
+        <h2>画像から類似系統を検索（AI 解析）</h2>
+        <small id="imgAiSummary"></small>
+      </div>
+      <p class="help">
+        メダカ画像を 1 枚アップロードすると、接続中のマルチモーダル LLM
+        が体色・蛍光・形態などの特徴を抽出し、類似する変異体・トランスジェニック系統候補と関連論文を探します。
+      </p>
+      <div class="grid" style="margin-top: 14px">
+        <label
+          >検索したいメダカ画像（JPEG / PNG / WebP）
+          <input
+            id="imgSearchFile"
+            type="file"
+            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+          />
+        </label>
+        <label
+          >観察の補足メモ <small>（任意）</small>
+          <input
+            id="imgSearchNote"
+            placeholder="例：GFP 蛍光、背面撮影、成魚、体色が薄い など"
+          />
+        </label>
+      </div>
+      <div id="imgSearchPreviewWrap" class="imgPreviewWrap" hidden>
+        <img id="imgSearchPreview" alt="検索対象画像のプレビュー" />
+        <div>
+          <b id="imgSearchInfo"></b><br />
+          <small>送信時は最大 1024px に縮小して解析します。</small>
+          <div style="margin-top: 8px">
+            <button type="button" id="imgSearchClear" class="outline">
+              画像をクリア
+            </button>
+          </div>
+        </div>
+      </div>
+      <label class="checkRow">
+        <input type="checkbox" id="imgSearchFocus" checked />
+        <span>変異体系統・トランスジェニック系統を優先して絞り込む</span>
+      </label>
+      <div class="row aiBar">
+        <small
+          >実行時のみ画像と登録済み系統候補を選択中のクラウドAIへ送信します。未公開の実画像にはご注意ください。</small
+        >
+        <div class="aiActions">
+          <button type="button" id="imgSearchRun" class="primary" disabled>
+            クラウドAIで類似系統を検索
+          </button>
+          <button type="button" id="imgSearchAiConfig">AI設定</button>
+        </div>
+      </div>
+      <p id="imgSearchStatus" class="aiStatus" role="status"></p>
+      <div id="imgSearchResult" class="litAnswerBox" hidden>
+        <h3>画像の特徴解析と類似系統候補</h3>
+        <div id="imgSearchSummary" class="litAnswerText"></div>
+        <div id="imgSearchChips" class="chipList"></div>
+        <div id="imgSearchLimitations" class="litLimitations" hidden></div>
+        <div class="row aiBar">
+          <div class="aiActions">
+            <button type="button" id="imgSearchToFinder" class="outline">
+              抽出キーワードで系統検索へ →
+            </button>
+            <button type="button" id="imgSearchToPapers" class="outline">
+              この特徴で論文検索（Europe PMC）へ →
+            </button>
+          </div>
+        </div>
+        <div id="imgSearchMatches"></div>
+      </div>
+    </article>
     <article>
       <div class="row">
         <h2>画像を系統に紐付ける</h2>
@@ -1507,7 +1643,12 @@
   </main>
   <main id="finder">
     <article>
-      <h2>系統を探す</h2>
+      <div class="row">
+        <h2>系統を探す</h2>
+        <button type="button" id="finderImgSearch" class="outline">
+          画像から類似系統を探す →
+        </button>
+      </div>
       <div class="filters">
         <label
           >キーワード<input
