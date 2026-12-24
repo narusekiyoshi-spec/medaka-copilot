@@ -1,7 +1,7 @@
 import { groups, validators, valid } from "./schema.js";
 import samples from "../data/sample_strains.json";
 import { initPhotos } from "./photos.js";
-import { labels, category } from "./importer.js";
+import { labels, category, parsePmids, parseDois } from "./importer.js";
 import { setup } from "./upload.js";
 import {
   PROVIDERS,
@@ -298,6 +298,47 @@ function node(parent, tag, text) {
   return el;
 }
 const normalize = (s) => s.normalize("NFKC").toLowerCase();
+function renderFieldValue(dd, key, value) {
+  if (key === "pmid" || key === "doi") {
+    const items = key === "pmid" ? parsePmids(value) : parseDois(value);
+    if (items.length) {
+      dd.className = "linkList";
+      for (const item of items) {
+        if (item.url) {
+          const a = document.createElement("a");
+          a.className = "refLink";
+          a.href = item.url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = item.label;
+          dd.append(a);
+        } else {
+          const span = document.createElement("span");
+          span.className = "refPlain";
+          span.textContent = item.label;
+          dd.append(span);
+        }
+      }
+      return;
+    }
+  }
+  if (key === "source_url") {
+    try {
+      const u = new URL(value);
+      if (["https:", "http:"].includes(u.protocol)) {
+        const a = document.createElement("a");
+        a.className = "extInline";
+        a.href = u.href;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = value;
+        dd.append(a);
+        return;
+      }
+    } catch {}
+  }
+  dd.textContent = value;
+}
 function render() {
   const root = $("results");
   root.replaceChildren();
@@ -342,7 +383,7 @@ function render() {
         )
           continue;
         node(fields, "dt", labels[k]);
-        node(fields, "dd", v);
+        renderFieldValue(node(fields, "dd", ""), k, v);
       }
       const jump = node(item, "button", "この系統を論文検索 →");
       jump.type = "button";

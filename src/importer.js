@@ -32,6 +32,41 @@ const norm = (s) =>
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[\s._-]/g, "");
+const htmlTagRe = /<\/?(?:a|i|b|u|em|strong|sup|sub|pre|span|p|br)\b[^>]*>/i;
+const emailRe = /(?:mailto:)?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/i;
+export function sanitizeText(value, key = "") {
+  let s = String(value ?? "");
+  if (key === "source_url") return s;
+  const hasTag = htmlTagRe.test(s);
+  const hasEmail = emailRe.test(s);
+  if (!hasTag && !hasEmail) return s;
+  if (hasTag) {
+    s = s
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/?(?:a|i|b|u|em|strong|sup|sub|pre|span|p)\b[^>]*>/gi, "");
+  }
+  if (hasEmail) {
+    s = s
+      .replace(
+        /\s*[（(]\s*(?:mailto:)?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\s*[）)]/gi,
+        "",
+      )
+      .replace(
+        /\s*[（(]\s*(?:mailto:)?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi,
+        "",
+      )
+      .replace(
+        /(?:mailto:)?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi,
+        "",
+      );
+  }
+  return s
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]+([,.;:!?）)])/g, "$1")
+    .replace(/[ \t]*\n[ \t]*/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 export function autoMap(header) {
   return header.map(
     (h) =>
@@ -118,7 +153,7 @@ export function review({ rows, header, map }, existing = new Set()) {
         errors.push(labels[k] + "は文字列で指定");
         return;
       }
-      const text = String(v ?? "");
+      const text = sanitizeText(v, k);
       if (text.trim()) data[k] = required.includes(k) ? text.trim() : text;
     });
     if (!validate(data))
@@ -154,4 +189,45 @@ export function category(type) {
   if (/inbred|近交/.test(s)) return "近交系";
   if (/wild|野生/.test(s)) return "野生由来系統";
   return "その他・未分類";
+}
+export function parsePmids(value) {
+  const seen = new Set();
+  const items = [];
+  for (const raw of String(value ?? "").split(/[\s,;、|]+/)) {
+    if (!raw) continue;
+    const cleaned = raw.replace(/^pmid\s*[:：]?\s*/i, "");
+    if (/^\d{4,10}$/.test(cleaned)) {
+      if (seen.has(cleaned)) continue;
+      seen.add(cleaned);
+      items.push({
+        label: cleaned,
+        url: "https://pubmed.ncbi.nlm.nih.gov/" + cleaned + "/",
+      });
+    } else {
+      items.push({ label: raw, url: null });
+    }
+  }
+  return items;
+}
+export function parseDois(value) {
+  const seen = new Set();
+  const items = [];
+  for (const raw of String(value ?? "").split(/[\s,;、|]+/)) {
+    if (!raw) continue;
+    const cleaned = raw
+      .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "")
+      .replace(/^doi\s*[:：]?\s*/i, "");
+    if (/^10\.\d{4,9}\/[^\s<>"']+$/.test(cleaned)) {
+      const key = cleaned.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      items.push({
+        label: cleaned,
+        url: "https://doi.org/" + encodeURI(cleaned),
+      });
+    } else {
+      items.push({ label: raw, url: null });
+    }
+  }
+  return items;
 }

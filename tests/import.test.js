@@ -2,7 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { parse, review, columns, category } from "../src/importer.js";
+import {
+  parse,
+  review,
+  columns,
+  category,
+  sanitizeText,
+  parsePmids,
+  parseDois,
+} from "../src/importer.js";
 
 test("template and sample agree with 18 columns", async () => {
   assert.equal(columns.length, 18);
@@ -71,6 +79,37 @@ test("invalid files do not silently pass", () => {
     /複数/,
   );
 });
+test("sanitize HTML markup and remove email addresses", () => {
+  const t = parse(
+    [
+      "strain_id\tstrain_name\tstrain_type\tcharacteristics\tspecial_affairs",
+      'EX01\tDemo\tMutants\t<a href="https://example.org" target="_blank">WS01</a> <i>Oryzias latipes</i> <kanr><br>Line 2\tContact Dr. A (demo.a@example.org), and Dr. B (demo.b@example.ac.jp.<br>See mailto:info@example.org',
+    ].join("\n"),
+    "tsv",
+  );
+  const rec = review(t)[0];
+  assert.equal(rec.status, "正常");
+  assert.equal(rec.data.characteristics, "WS01 Oryzias latipes <kanr>\nLine 2");
+  assert.equal(rec.data.special_affairs, "Contact Dr. A, and Dr. B.\nSee");
+  assert.equal(sanitizeText("only@example.org", "remarks"), "");
+});
+test("parse multiple PMIDs and DOIs into safe links", () => {
+  assert.deepEqual(parsePmids("12345678, PMID:23456789; 12345678 invalid"), [
+    { label: "12345678", url: "https://pubmed.ncbi.nlm.nih.gov/12345678/" },
+    { label: "23456789", url: "https://pubmed.ncbi.nlm.nih.gov/23456789/" },
+    { label: "invalid", url: null },
+  ]);
+  assert.deepEqual(
+    parseDois(
+      "10.1000/abc-1,https://doi.org/10.1000/ABC-1; doi:10.1242/jeb.242490 note",
+    ),
+    [
+      { label: "10.1000/abc-1", url: "https://doi.org/10.1000/abc-1" },
+      { label: "10.1242/jeb.242490", url: "https://doi.org/10.1242/jeb.242490" },
+      { label: "note", url: null },
+    ],
+  );
+});
 test("1000 synthetic public records", () => {
   const rows = Array.from({ length: 1000 }, (_, i) => ({
     strain_id: "TEST" + i,
@@ -106,7 +145,7 @@ test("browser: map, export, reload, search, deduplicate, remove and recover", as
     });
   await upload(
     "input.tsv",
-    "コード\t系統名\t系統区分\t特徴\n001\tblue\tMutants\t体色\n002\t\tOther\tnote",
+    "コード\t系統名\t系統区分\t特徴\tPMID\tDOI\t個別系統ページURL\n001\tblue\tMutants\t体色\t12345678,23456789\t10.1000/a,10.1000/b\thttps://example.org/strain/001\n002\t\tOther\tnote\t\t\t",
   );
   await p.waitForSelector("#problem:not(:empty)");
   await p.locator("#mapping select").first().selectOption("strain_id");
@@ -123,6 +162,44 @@ test("browser: map, export, reload, search, deduplicate, remove and recover", as
   await p.click("#apply");
   await p.fill("#q", "001 体色");
   assert.equal(await p.locator("#results details").count(), 1);
+  await p.click("#results details summary");
+  const hrefs = await p
+    .locator("#results details a")
+    .evaluateAll((els) =>
+      els.map((a) => ({
+        href: a.getAttribute("href"),
+        target: a.getAttribute("target"),
+        rel: a.getAttribute("rel"),
+      })),
+    );
+  assert.deepEqual(hrefs, [
+    {
+      href: "https://pubmed.ncbi.nlm.nih.gov/12345678/",
+      target: "_blank",
+      rel: "noopener noreferrer",
+    },
+    {
+      href: "https://pubmed.ncbi.nlm.nih.gov/23456789/",
+      target: "_blank",
+      rel: "noopener noreferrer",
+    },
+    {
+      href: "https://doi.org/10.1000/a",
+      target: "_blank",
+      rel: "noopener noreferrer",
+    },
+    {
+      href: "https://doi.org/10.1000/b",
+      target: "_blank",
+      rel: "noopener noreferrer",
+    },
+    {
+      href: "https://example.org/strain/001",
+      target: "_blank",
+      rel: "noopener noreferrer",
+    },
+  ]);
+  assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
   await p.click("#bulk");
   await upload(file.suggestedFilename(), await readFile(path));
   await p.waitForSelector("#report tbody tr:only-child.bad");
