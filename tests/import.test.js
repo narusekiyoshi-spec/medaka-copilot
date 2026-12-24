@@ -218,3 +218,29 @@ test("browser: map, export, reload, search, deduplicate, remove and recover", as
   await p.waitForSelector("#apply:enabled");
   assert.deepEqual(errors, []);
 });
+test("browser: preloaded strains appear immediately on startup", async (t) => {
+  const b = await chromium.launch();
+  t.after(() => b.close());
+  const p = await b.newPage();
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.addInitScript(() => {
+    window.MEDAKA_PRELOAD_STRAINS = [
+      {
+        strain_id: "PRE001",
+        strain_name: "Preload-Alpha",
+        strain_type: "Mutants",
+        characteristics: "Preloaded test strain",
+        pmid: "12345678,23456789",
+        doi: "10.1000/preload-1",
+      },
+    ];
+  });
+  await p.goto(new URL("../index.html", import.meta.url).href);
+  assert.equal(await p.locator("#source").inputValue(), "import");
+  assert.equal(await p.locator("#results details").count(), 1);
+  assert.match(await p.locator("#msg").textContent(), /1 件の系統データを初期読み込み済み/);
+  await p.click("#results details summary");
+  assert.equal(await p.locator("#results details a.refLink").count(), 3);
+  assert.deepEqual(errors, []);
+});

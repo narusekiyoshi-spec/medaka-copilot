@@ -246,7 +246,15 @@ $("app").onsubmit = (e) => {
 };
 show(0);
 
-let entries = samples.map((record) => ({ record, sample: true }));
+const preloaded = Array.isArray(globalThis.MEDAKA_PRELOAD_STRAINS)
+  ? globalThis.MEDAKA_PRELOAD_STRAINS.filter(
+      (r) => r && typeof r === "object" && r.strain_id && r.strain_name && r.strain_type,
+    ).map((record) => ({ record, publicData: true }))
+  : [];
+let entries = [
+  ...preloaded,
+  ...samples.map((record) => ({ record, sample: true })),
+];
 const originalTitle = $("title").textContent,
   originalLead = $("lead").textContent;
 function route() {
@@ -1398,5 +1406,10 @@ $("imgSearchRun").onclick = () => {
   );
 };
 
+if (preloaded.length) {
+  $("source").value = "import";
+  $("msg").textContent =
+    preloaded.length + " 件の系統データを初期読み込み済みです。";
+}
 syncLLMSummary();
 route();
