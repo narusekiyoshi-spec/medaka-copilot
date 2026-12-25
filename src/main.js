@@ -14,6 +14,7 @@ import {
   answerWithPapers,
   analyzeImageForStrains,
   rankImageMatches,
+  searchStrainsWithAI,
   loadLLMConfig,
   saveLLMConfig,
   clearLLMConfig,
@@ -558,6 +559,9 @@ function syncLLMSummary() {
   $("imgAiSummary").textContent = ready
     ? "解析AI: " + spec.label + "（" + llmConfig.model + "）"
     : "解析AI: 未設定（AI設定からキーを登録してください）";
+  $("finderAiSummary").textContent = ready
+    ? "検索AI: " + spec.label + "（" + llmConfig.model + "）"
+    : "検索AI: 未設定（AI設定からキーを登録してください）";
 }
 
 function fillAIDialog(cfg) {
@@ -1154,6 +1158,8 @@ function buildStrainCatalog() {
         r.strain_id,
         r.scientific_name,
         r.strain_type,
+        r.classification,
+        r.symbol,
         r.gene_name,
         r.characteristics,
         r.remarks,
@@ -1164,12 +1170,20 @@ function buildStrainCatalog() {
         entryId: String(idx + 1),
         name: r.strain_id + " " + r.strain_name,
         searchKey: r.strain_id || r.strain_name,
-        paperKey: r.gene_name || r.strain_name || r.strain_id,
+        paperKey: r.symbol || r.gene_name || r.strain_name || r.strain_id,
         category: cat,
+        classification: r.classification || "",
+        symbol: r.symbol || "",
         scientificName: r.scientific_name || "",
+        liveAvailability: r.live_availability || "",
+        frozenSpermAvailability: r.frozen_sperm_availability || "",
+        hasPaper: Boolean(r.pmid || r.doi || r.reference),
+        specialAffairs: r.special_affairs || "",
         originLabel: "取込データ",
         summary,
         images: pictures.text(r.strain_id),
+        record: r,
+        publicData: true,
       };
     }
     const extra = groups[[...validators.keys()].indexOf(r.カテゴリー)] || [];
@@ -1186,10 +1200,18 @@ function buildStrainCatalog() {
       searchKey: r.系統名,
       paperKey: r["遺伝子名"] || r["導入遺伝子"] || r.系統名,
       category: r.カテゴリー,
+      classification: "",
+      symbol: r["遺伝子名"] || r["導入遺伝子"] || "",
       scientificName: r.学名 || "",
+      liveAvailability: "",
+      frozenSpermAvailability: "",
+      hasPaper: Boolean(r.DOI),
+      specialAffairs: "",
       originLabel: sample ? "架空の例" : "登録案",
       summary,
       images: "",
+      record: r,
+      publicData: false,
     };
   });
 }
@@ -1401,6 +1423,253 @@ $("imgSearchRun").onclick = () => {
         setStatus("imgSearchStatus", err.message, true);
       } finally {
         $("imgSearchRun").disabled = !queryImage;
+      }
+    },
+  );
+};
+
+function renderAIFinderResult(res) {
+  $("aiFinderOverview").textContent = res.overview;
+
+  const chips = $("aiFinderChips");
+  chips.replaceChildren();
+  for (const cat of res.plan.categories || []) {
+    const c = node(chips, "span", "区分: " + cat);
+    c.className = "chip cat";
+  }
+  if (res.plan.liveOnly) {
+    const c = node(chips, "span", "条件: 生体提供可のみ");
+    c.className = "chip cat";
+  }
+  if (res.plan.frozenSpermOnly) {
+    const c = node(chips, "span", "条件: 凍結精子可のみ");
+    c.className = "chip cat";
+  }
+  if (res.plan.requirePaper) {
+    const c = node(chips, "span", "条件: 論文あり");
+    c.className = "chip cat";
+  }
+  for (const kw of (res.plan.keywords || []).slice(0, 12)) {
+    const c = node(chips, "span", kw);
+    c.className = "chip";
+  }
+
+  $("aiFinderLimitations").hidden = !res.limitations;
+  $("aiFinderLimitations").textContent = res.limitations
+    ? "注意点・確認事項：" + res.limitations
+    : "";
+
+  const box = $("aiFinderMatches");
+  box.replaceChildren();
+  if (!res.matches.length) {
+    node(
+      box,
+      "p",
+      "該当する候補系統が見つかりませんでした。条件を少し広げるか、下のキーワード検索もお試しください。",
+    );
+  } else {
+    for (const m of res.matches) {
+      const card = document.createElement("div");
+      card.className = "matchCard";
+      const head = document.createElement("div");
+      head.className = "matchHead";
+      const badge = node(head, "span", "適合度：" + m.relevance);
+      badge.className =
+        "simBadge" +
+        (m.relevance === "中" ? " mid" : m.relevance === "低" ? " low" : "");
+      const srcTag = node(head, "span", m.source);
+      srcTag.className = "tag";
+      node(head, "strong", m.item.name);
+      node(head, "small", m.item.category + " / " + m.item.originLabel);
+      if (m.item.liveAvailability) {
+        const live = node(head, "span", "生体: " + m.item.liveAvailability);
+        live.className =
+          "availBadge" + (m.item.liveAvailability === "提供可" ? "" : " no");
+      }
+      if (m.item.frozenSpermAvailability) {
+        const fs = node(
+          head,
+          "span",
+          "凍結精子: " + m.item.frozenSpermAvailability,
+        );
+        fs.className =
+          "availBadge" +
+          (m.item.frozenSpermAvailability === "提供可" ? "" : " no");
+      }
+      card.append(head);
+
+      node(card, "p", m.reason);
+      if (m.caution) {
+        const warn = node(card, "p", "注意：" + m.caution);
+        warn.className = "cautionNote";
+      }
+
+      if (m.item.publicData && m.item.record) {
+        const r = m.item.record;
+        const det = document.createElement("details");
+        det.className = "aiMatchDetails";
+        node(det, "summary", "系統詳細・PMID / DOI リンクを表示");
+        node(det, "p", r.characteristics || "特徴の記載なし");
+        const dl = node(det, "dl", "");
+        for (const [k, v] of Object.entries(r)) {
+          if (
+            [
+              "strain_id",
+              "strain_type",
+              "strain_name",
+              "scientific_name",
+              "characteristics",
+            ].includes(k)
+          )
+            continue;
+          node(dl, "dt", labels[k]);
+          renderFieldValue(node(dl, "dd", ""), k, v);
+        }
+        card.append(det);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "aiActions";
+      actions.style.marginTop = "8px";
+      const toFinder = node(actions, "button", "下のFinderで表示");
+      toFinder.type = "button";
+      toFinder.className = "outline";
+      toFinder.onclick = () => {
+        $("filter").value = "";
+        $("q").value = m.item.searchKey;
+        limit = 100;
+        render();
+        $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+      const toPaper = node(actions, "button", "この系統を論文検索 →");
+      toPaper.type = "button";
+      toPaper.className = "outline";
+      toPaper.onclick = () =>
+        openLiteratureFor(
+          m.item.paperKey,
+          "「" +
+            m.item.name +
+            "」に関連するメダカ論文の知見を要約してください。",
+        );
+      card.append(actions);
+      box.append(card);
+    }
+  }
+  $("aiFinderResult").hidden = false;
+}
+
+document.querySelectorAll("#aiFinderCard .promptChip").forEach((btn) => {
+  btn.onclick = () => {
+    $("aiFinderQuery").value = btn.dataset.prompt || "";
+    $("aiFinderQuery").focus();
+  };
+});
+
+$("finderAiConfig").onclick = openAIDialog;
+
+$("aiFinderClear").onclick = () => {
+  $("aiFinderQuery").value = "";
+  $("aiFinderResult").hidden = true;
+  setStatus("aiFinderStatus", "");
+};
+
+$("aiFinderQuery").onkeydown = (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    $("aiFinderRun").click();
+  }
+};
+
+$("aiFinderRun").onclick = () => {
+  const query = $("aiFinderQuery").value.trim();
+  if (!query) {
+    setStatus(
+      "aiFinderStatus",
+      "探したい系統の条件や研究目的を入力してください。",
+      true,
+    );
+    $("aiFinderQuery").focus();
+    return;
+  }
+  if (!isLLMReady()) {
+    openAIDialog();
+    setStatus(
+      "aiDialogStatus",
+      "AI による柔軟な系統検索を使うには、先にプロバイダーと API キーを設定してください。",
+    );
+    return;
+  }
+  let targetUrl;
+  try {
+    targetUrl = resolveEndpoint(llmConfig);
+  } catch (err) {
+    setStatus("aiFinderStatus", err.message, true);
+    return;
+  }
+  const spec = PROVIDERS[llmConfig.provider];
+  const host = new URL(targetUrl).origin;
+  const srcFilter = $("source").value;
+  const scopedEntries = entries.filter(({ sample, publicData }) => {
+    if (!srcFilter) return true;
+    const type = publicData ? "import" : sample ? "sample" : "draft";
+    return type === srcFilter;
+  });
+  const catalog = buildStrainCatalog().filter((_, idx) =>
+    scopedEntries.includes(entries[idx]),
+  );
+  if (!catalog.length) {
+    setStatus(
+      "aiFinderStatus",
+      "現在の表示対象に検索可能な系統がありません。「表示対象」または「データ取込」を確認してください。",
+      true,
+    );
+    return;
+  }
+  confirmIt(
+    "検索要望とローカルで絞り込んだ上位候補（最大 30 件）を外部 LLM（" +
+      spec.label +
+      " / " +
+      host +
+      "）に送信して系統を提案しますか？ 未公開データや個人情報が含まれていないことを確認してください。",
+    async () => {
+      $("aiFinderRun").disabled = true;
+      setStatus(
+        "aiFinderStatus",
+        "Step 1/2: " + spec.label + " で検索条件と日英キーワードを展開しています...",
+      );
+      try {
+        const res = await searchStrainsWithAI(llmConfig, {
+          query,
+          catalog,
+          onProgress: (stage, info) => {
+            if (stage === "rerank") {
+              setStatus(
+                "aiFinderStatus",
+                "Step 2/2: ローカルで候補 " +
+                  info.candidateCount +
+                  " 件を抽出し、" +
+                  spec.label +
+                  " で推薦理由を作成しています...",
+              );
+            }
+          },
+        });
+        renderAIFinderResult(res);
+        setStatus(
+          "aiFinderStatus",
+          spec.label +
+            "（" +
+            llmConfig.model +
+            "）が候補 " +
+            res.candidateCount +
+            " 件から " +
+            res.matches.length +
+            " 件を提案しました。",
+        );
+      } catch (err) {
+        setStatus("aiFinderStatus", err.message, true);
+      } finally {
+        $("aiFinderRun").disabled = false;
       }
     },
   );

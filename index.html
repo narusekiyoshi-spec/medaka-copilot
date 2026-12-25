@@ -679,6 +679,73 @@
       color: #056667;
       overflow-wrap: anywhere;
     }
+    #aiFinderCard {
+      margin-bottom: 18px;
+    }
+    #aiFinderQuery {
+      height: 76px;
+      margin-top: 6px;
+    }
+    .promptChips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0 12px;
+    }
+    .promptChip {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #c2dcda;
+      background: #f3faf9;
+      color: #0d5e60;
+      text-align: left;
+    }
+    .promptChip:hover {
+      background: #dff2ef;
+      border-color: #007b78;
+    }
+    .availBadge {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: #e6f5ee;
+      color: #0d6a4e;
+    }
+    .availBadge.no {
+      background: #eef2f3;
+      color: #60747b;
+    }
+    .cautionNote {
+      margin-top: 6px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: #fff7ef;
+      border: 1px solid #efd0b7;
+      color: #7c3f1c;
+      font-size: 13px;
+    }
+    .aiMatchDetails {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #f7fbfb;
+      border: 1px solid #dce8e8;
+    }
+    .aiMatchDetails p {
+      margin: 6px 0 10px;
+      white-space: pre-wrap;
+      font-size: 14px;
+    }
+    .aiMatchDetails dd.linkList {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      white-space: normal;
+    }
     @media (max-width: 650px) {
       #tabs button {
         font-size: 12px;
@@ -1687,6 +1754,66 @@
     </article>
   </main>
   <main id="finder">
+    <article id="aiFinderCard">
+      <div class="row">
+        <h2>AI に相談して系統を探す</h2>
+        <small id="finderAiSummary"></small>
+      </div>
+      <p class="help">
+        研究目的や表現型、提供条件（生体／凍結精子・論文あり等）を自然な日本語・英語で入力すると、AI
+        が日英キーワード展開と候補精査を行い、推薦理由つきで実在系統を提案します。
+      </p>
+      <label style="margin-top: 10px">
+        探したい系統の条件・目的
+        <textarea
+          id="aiFinderQuery"
+          placeholder="例：血管を緑色蛍光で観察できて、生体提供が可能なトランスジェニック系統は？"
+        ></textarea>
+      </label>
+      <div class="promptChips" aria-label="検索例">
+        <button
+          type="button"
+          class="promptChip"
+          data-prompt="透明で見やすく、生体提供が可能な系統を教えてください"
+        >
+          例：透明で見やすく生体提供できる系統
+        </button>
+        <button
+          type="button"
+          class="promptChip"
+          data-prompt="血管や心臓を蛍光観察できるトランスジェニック系統を探しています"
+        >
+          例：血管・心臓を蛍光観察できるTG系統
+        </button>
+        <button
+          type="button"
+          class="promptChip"
+          data-prompt="性決定や生殖に関わる変異体で、論文（PMID/DOI）がある系統を教えてください"
+        >
+          例：性決定・生殖の変異体（論文あり）
+        </button>
+      </div>
+      <div class="row aiBar">
+        <small
+          >明示操作時のみ外部 LLM へ送信します（API キー不要の通常検索は下で利用できます）。</small
+        >
+        <div class="aiActions">
+          <button type="button" id="finderAiConfig">AI設定</button>
+          <button type="button" id="aiFinderClear">クリア</button>
+          <button type="button" id="aiFinderRun" class="primary">
+            クラウドAIで系統を探す
+          </button>
+        </div>
+      </div>
+      <p id="aiFinderStatus" class="aiStatus" role="status"></p>
+      <div id="aiFinderResult" class="litAnswerBox" hidden>
+        <h3>AI による系統候補</h3>
+        <p id="aiFinderOverview"></p>
+        <div id="aiFinderChips" class="chipList"></div>
+        <div id="aiFinderLimitations" class="litLimitations" hidden></div>
+        <div id="aiFinderMatches"></div>
+      </div>
+    </article>
     <article>
       <div class="row">
         <h2>系統を探す</h2>
