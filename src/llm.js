@@ -5,7 +5,7 @@ export const PROVIDERS = {
   gemini: {
     id: "gemini",
     label: "Google Gemini",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.5-flash-lite",
     defaultEndpoint:
       "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
     requiresApiKey: true,
